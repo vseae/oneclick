@@ -30,6 +30,7 @@ import {
 import { parseAmount } from "@/lib/convert";
 import { formatNativeAmount, getNativeChain, getNativeCurrency } from "@/lib/native-currency";
 import AbiParamInput from "@/components/AbiParamInput";
+import ContractAddressActions from "@/components/contracts/ContractAddressActions";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -784,7 +785,7 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
   return (
     <animated.div style={fadeIn} className="terminal-card bg-[var(--terminal-card)]">
       <div className="p-5 border-b border-[var(--terminal-separator)]">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-center shrink-0" aria-hidden="true">
               <span className="text-sm font-semibold text-[var(--terminal-blue)]">
@@ -793,7 +794,10 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-[16px] font-semibold tracking-[0.06em] ">[{contract.name}]</h2>
-              <p className="text-[13px] font-mono text-[var(--terminal-text-secondary)] truncate">{contract.address}</p>
+              <div className="flex items-center gap-1">
+                <p className="truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
+                <ContractAddressActions address={contract.address} chainId={contract.chainId} />
+              </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">

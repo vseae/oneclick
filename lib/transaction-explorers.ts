@@ -15,6 +15,11 @@ const chains = [
   exsat, exsatTestnet, monad, monadTestnet,
 ];
 
+export function getContractExplorerUrl(chainId: number, address: string) {
+  const explorer = chains.find((chain) => chain.id === chainId)?.blockExplorers?.default;
+  return explorer ? `${explorer.url.replace(/\/$/, "")}/address/${encodeURIComponent(address)}` : undefined;
+}
+
 export function getTransactionExplorers(chainId: number, hash: string) {
   const chain = chains.find((item) => item.id === chainId);
   if (!chain?.blockExplorers) return [];

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Check, FileCode2, FolderInput, MousePointer2, Pencil, Plug, Trash2, X } from "lucide-react";
+import { Check, Copy, FileCode2, FolderInput, MousePointer2, Pencil, Plug, Trash2, X } from "lucide-react";
 
 export type SortBy = "newest" | "oldest" | "name-asc" | "name-desc";
 export type ContractMenuAction = "open" | "edit" | "selector" | "move" | "delete" | "select" | "exitSelection";
@@ -17,10 +17,11 @@ interface ActionsMenuProps {
   selectionMode: boolean;
   selectedCount: number;
   onAction: (action: ContractMenuAction) => void;
+  onCopyAbi: () => void;
   onClose: (restoreFocus?: boolean) => void;
 }
 
-export function ActionsMenu({ position, selectionMode, selectedCount, onAction, onClose }: ActionsMenuProps) {
+export function ActionsMenu({ position, selectionMode, selectedCount, onAction, onCopyAbi, onClose }: ActionsMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
       ref={ref}
       role="menu"
       aria-label="合约操作"
-      className="fixed z-[90] w-44 border border-[var(--terminal-separator)] bg-white p-1 shadow-lg"
+      className="fixed z-[90] max-h-[calc(100dvh-16px)] w-44 overflow-y-auto overscroll-contain border border-[var(--terminal-separator)] bg-white p-1 shadow-lg"
       style={{ left: position.x, top: position.y }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={handleKeyDown}
@@ -73,6 +74,9 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
       </button>
       <button type="button" role="menuitem" onClick={() => onAction("selector")} className="menu-item">
         <FileCode2 size={14} aria-hidden="true" />查看 Selector
+      </button>
+      <button type="button" role="menuitem" onClick={onCopyAbi} className="menu-item">
+        <Copy size={14} aria-hidden="true" />复制 ABI
       </button>
       <button type="button" role="menuitem" onClick={() => onAction("move")} className="menu-item">
         <FolderInput size={14} aria-hidden="true" />{selectedCount > 1 ? `批量移动 (${selectedCount})` : "移动到目录"}

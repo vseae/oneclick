@@ -11,7 +11,6 @@ import {
   FolderPlus,
   FolderInput,
   MoreVertical,
-  Plug,
   Search,
   Trash2,
   X,
@@ -22,6 +21,7 @@ import { deleteContract, deleteContracts, deleteDirectory, exportLocalData, move
 import { directoryKeys, useDirectories } from "@/lib/queries";
 import type { ContractDirectoryRecord, ContractRecord } from "@/lib/types";
 import type { DirectoryDialogMode } from "@/components/contracts/ContractDirectoryDialog";
+import ContractAddressActions from "@/components/contracts/ContractAddressActions";
 import ContractDirectoryCatalog from "@/components/layout/ContractDirectoryCatalog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { ActionsMenu, SortMenu, type ContractMenuAction, type SortBy } from "@/components/layout/ContractMenus";
@@ -124,7 +124,10 @@ export default function SideNav({
 
   /** Close any open menu when clicking elsewhere or scrolling. */
   useEffect(() => {
-    const close = () => setMenu(null);
+    const close = (event: Event) => {
+      if (event.type === "scroll" && event.target instanceof HTMLElement && event.target.getAttribute("role") === "menu") return;
+      setMenu(null);
+    };
     window.addEventListener("click", close);
     window.addEventListener("scroll", close, true);
     return () => {
@@ -329,7 +332,7 @@ export default function SideNav({
       selectionAnchor.current = contract.id;
       setSelection({ chainId: currentChainId, active: true, ids: [contract.id] });
     }
-    const position = clampMenuPosition(x, y, 184, 252);
+    const position = clampMenuPosition(x, y, 184, 284);
     setMenu({ kind: "actions", contract, ...position });
   };
 
@@ -386,6 +389,18 @@ export default function SideNav({
     else if (action === "selector") setSelectorContract(contract);
     else if (action === "move") setDirectoryDialog({ kind: "move", contracts: targets });
     else setDeleteTargets(targets);
+  };
+
+  const copyContractAbi = async () => {
+    if (menu?.kind !== "actions") return;
+    const { abi } = menu.contract;
+    closeMenu(true);
+    try {
+      await navigator.clipboard.writeText(typeof abi === "string" ? abi : JSON.stringify(abi ?? [], null, 2));
+      toast.success("已复制到剪贴板");
+    } catch {
+      toast.error("复制失败");
+    }
   };
 
   const refreshDirectories = async () => {
@@ -678,15 +693,8 @@ export default function SideNav({
                   onTouchCancel={() => { clearLongPress(); longPressOpened.current = false; suppressNextClick.current = false; }}
                   className="min-w-0 flex-1 cursor-default px-2.5 py-2 text-left focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[12px] font-medium">{contract.name}</span>
-                    <Plug
-                      size={12}
-                      className={isCurrent ? "text-[var(--terminal-green)]" : "text-[var(--terminal-text-secondary)]"}
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="font-mono text-[11px] text-[var(--terminal-text-secondary)]">
+                  <div className="truncate text-[12px] font-medium">{contract.name}</div>
+                  <p className="truncate font-mono text-[11px] text-[var(--terminal-text-secondary)]">
                     {shortAddress(contract.address)}
                   </p>
                   <p className="mt-0.5 text-[10px] text-[var(--terminal-text-secondary)]">
@@ -694,21 +702,24 @@ export default function SideNav({
                   </p>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (isMenuOpen) closeMenu(true);
-                    else openActionsFromButton(contract, event.currentTarget);
-                  }}
-                  className="side-icon my-1 mr-1 shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`管理合约 ${contract.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={isMenuOpen}
-                  title="合约操作"
-                >
-                  <MoreVertical size={14} aria-hidden="true" />
-                </button>
+                <div className="my-1 mr-1 flex shrink-0 items-center self-start">
+                  <ContractAddressActions address={contract.address} chainId={contract.chainId} />
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (isMenuOpen) closeMenu(true);
+                      else openActionsFromButton(contract, event.currentTarget);
+                    }}
+                    className="side-icon shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+                    aria-label={`管理合约 ${contract.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={isMenuOpen}
+                    title="合约操作"
+                  >
+                    <MoreVertical size={14} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             );
             }}
@@ -726,6 +737,7 @@ export default function SideNav({
           selectionMode={selectionMode}
           selectedCount={selectionMode && selectedIds.has(menu.contract.id) ? selectedContracts.length : 1}
           onAction={runMenuAction}
+          onCopyAbi={copyContractAbi}
           onClose={closeMenu}
         />
       )}
