@@ -9,6 +9,7 @@ import { Plug } from "lucide-react";
 import Header from "@/components/layout/Header";
 import SideNav from "@/components/layout/SideNav";
 import ToolPanel from "@/components/layout/ToolPanel";
+import type { InteractionPanelState } from "@/components/interact/ContractInteractView";
 import { contractKeys, historyKeys, useContracts } from "@/lib/queries";
 import type { ContractRecord } from "@/lib/types";
 
@@ -17,6 +18,10 @@ const HistoryView = dynamic(() => import("@/components/history/HistoryView"), { 
 
 /** Keep a bounded number of panels mounted so switching contracts preserves in-session state. */
 const MAX_OPEN_PANELS = 8;
+
+function getContractTargetKey(contract: ContractRecord) {
+  return `${contract.chainId}:${contract.address.toLowerCase()}`;
+}
 
 const EmptyState = memo(function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
@@ -39,6 +44,15 @@ export default function Home() {
 
   const [currentContractId, setCurrentContractId] = useState<number | null>(null);
   const [openPanelIds, setOpenPanelIds] = useState<number[]>([]);
+  const [panelStates, setPanelStates] = useState<Record<string, InteractionPanelState>>({});
+
+  const handlePanelStateChange = useCallback((
+    contract: ContractRecord,
+    update: (current: InteractionPanelState) => InteractionPanelState,
+  ) => {
+    const key = getContractTargetKey(contract);
+    setPanelStates((current) => ({ ...current, [key]: update(current[key] ?? {}) }));
+  }, []);
 
   useEffect(() => {
     if (contractsError) {
@@ -129,10 +143,13 @@ export default function Home() {
                     const contract = contractById.get(id);
                     if (!contract) return null;
                     const isCurrent = visibleCurrentContract?.id === id;
+                    const targetKey = getContractTargetKey(contract);
                     return (
-                      <div key={id} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
+                      <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
                         <ContractInteractView
                           contract={contract}
+                          panelState={panelStates[targetKey]}
+                          onPanelStateChange={handlePanelStateChange}
                           onClose={handleClosePanel}
                           onHistoryUpdate={handleHistoryUpdate}
                         />

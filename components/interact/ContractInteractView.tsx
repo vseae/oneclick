@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { memo, useState, useMemo, useRef } from "react";
 import { encodeFunctionData, formatUnits, type AbiFunction, type Address } from "viem";
 import { abiSelector, abiSignature, functionAbi, normalizeAbi, parameterType } from "@/lib/abi";
 import { useAccount } from "wagmi";
@@ -41,8 +41,22 @@ import ValueDisplay from "@/components/ValueDisplay";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
 import TransactionHash from "@/components/TransactionHash";
 
+interface MethodFormState {
+  expanded?: boolean;
+  params?: string[];
+  valueInput?: string;
+}
+
+export interface InteractionPanelState {
+  activeTab?: "read" | "write";
+  methodSearch?: string;
+  methods?: Record<string, MethodFormState>;
+}
+
 interface ContractInteractViewProps {
   contract: ContractRecord;
+  panelState?: InteractionPanelState;
+  onPanelStateChange: (contract: ContractRecord, update: (current: InteractionPanelState) => InteractionPanelState) => void;
   onClose?: () => void;
   onHistoryUpdate?: () => void;
 }
@@ -99,6 +113,8 @@ function MethodItem({
   transaction,
   contract,
   onCheckWallet,
+  formState,
+  onFormStateChange,
 }: {
   method: AbiFunction;
   isWrite: boolean;
@@ -110,13 +126,14 @@ function MethodItem({
   transaction?: { hash: string; chainId: number };
   contract: ContractRecord;
   onCheckWallet: (expectedAccount?: string) => Promise<string>;
+  formState?: MethodFormState;
+  onFormStateChange: (update: MethodFormState) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [params, setParams] = useState<string[]>(new Array(method.inputs.length).fill(""));
+  const { expanded = false, valueInput = "" } = formState ?? {};
+  const params = formState?.params ?? new Array<string>(method.inputs.length).fill("");
   const [gasEstimate, setGasEstimate] = useState<GasEstimate | null>(null);
   const [gasError, setGasError] = useState<string | null>(null);
   const [estimating, setEstimating] = useState(false);
-  const [valueInput, setValueInput] = useState("");
   const [simulation, setSimulation] = useState<SimulationResult | null>(null);
   const [simulating, setSimulating] = useState(false);
   const [preflightError, setPreflightError] = useState<string | null>(null);
@@ -150,6 +167,12 @@ function MethodItem({
     setSimulation(null);
     setPendingWrite(null);
     setGasEstimate(null);
+  };
+  const updateParam = (index: number, value: string) => {
+    const next = [...params];
+    next[index] = value;
+    onFormStateChange({ params: next });
+    invalidate();
   };
   const validate = () => {
     setShowParamErrors(true);
@@ -254,7 +277,7 @@ function MethodItem({
     <div className="overflow-hidden border border-[var(--terminal-separator)]">
       <button
         className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] focus-visible:outline-offset-[-2px]"
-        onClick={() => setExpanded(!expanded)}
+        onClick={() => onFormStateChange({ expanded: !expanded })}
         aria-expanded={expanded}
       >
         <div className="flex items-center gap-3">
@@ -284,7 +307,7 @@ function MethodItem({
       <animated.div style={contentSpring} className="overflow-hidden">
         <div className="space-y-3 px-4 pb-4">
           {method.inputs.map((input, i) => (
-            <AbiParamInput key={i} index={i} input={input} id={`${abiSelector(method)}-param-${i}`} value={params[i]} showError={showParamErrors} onChange={(value) => { const next = [...params]; next[i] = value; setParams(next); invalidate(); }} />
+            <AbiParamInput key={i} index={i} input={input} id={`${abiSelector(method)}-param-${i}`} value={params[i]} showError={showParamErrors} onChange={(value) => updateParam(i, value)} />
           ))}
 
           {payable && (
@@ -301,7 +324,7 @@ function MethodItem({
                   placeholder="0.0"
                   inputMode="decimal"
                   value={valueInput}
-                  onChange={(e) => { setValueInput(e.target.value); invalidate(); }}
+                  onChange={(e) => { onFormStateChange({ valueInput: e.target.value }); invalidate(); }}
                   autoComplete="off"
                   spellCheck={false}
                   aria-invalid={Boolean(valueError)}
@@ -518,14 +541,33 @@ function MethodItem({
   );
 }
 
-export default function ContractInteractView({ contract, onClose, onHistoryUpdate }: ContractInteractViewProps) {
+export default memo(function ContractInteractView({
+  contract,
+  panelState,
+  onPanelStateChange,
+  onClose,
+  onHistoryUpdate,
+}: ContractInteractViewProps) {
   const { chainId, address } = useAccount();
   const { publicClient: provider, walletClient } = useWalletClients();
-  const [activeTab, setActiveTab] = useState<"read" | "write">("read");
+  const { activeTab = "read", methodSearch = "", methods: methodForms } = panelState ?? {};
   const [results, setResults] = useState<Record<string, string>>({});
   const [transactions, setTransactions] = useState<Record<string, { hash: string; chainId: number }>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
-  const [methodSearch, setMethodSearch] = useState("");
+
+  const updatePanelState = (update: InteractionPanelState) => {
+    onPanelStateChange(contract, (current) => ({ ...current, ...update }));
+  };
+
+  const updateMethodForm = (signature: string, update: MethodFormState) => {
+    onPanelStateChange(contract, (current) => ({
+      ...current,
+      methods: {
+        ...current.methods,
+        [signature]: { ...current.methods?.[signature], ...update },
+      },
+    }));
+  };
 
   const ifaceState = useMemo(() => {
     try {
@@ -848,7 +890,7 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
                 className={`px-3 py-1.5 text-[12px] font-medium tracking-[0.01em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] ${
                   activeTab === "read" ? "bg-[var(--terminal-card)] border-[var(--terminal-blue)] text-[var(--terminal-blue)]" : "border-transparent text-[var(--terminal-text-secondary)]"
                 }`}
-                onClick={() => setActiveTab("read")}
+                onClick={() => updatePanelState({ activeTab: "read" })}
               >
                 [READ] ({readMethods.length})
               </button>
@@ -860,7 +902,7 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
                 className={`px-3 py-1.5 text-[12px] font-medium tracking-[0.01em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] ${
                   activeTab === "write" ? "bg-[var(--terminal-card)] border-[var(--terminal-blue)] text-[var(--terminal-blue)]" : "border-transparent text-[var(--terminal-text-secondary)]"
                 }`}
-                onClick={() => setActiveTab("write")}
+                onClick={() => updatePanelState({ activeTab: "write" })}
               >
                 [WRITE] ({writeMethods.length}
                 {payableWriteCount > 0 ? ` · ${payableWriteCount} payable` : ""})
@@ -872,7 +914,7 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
               <input
                 type="text"
                 value={methodSearch}
-                onChange={(event) => setMethodSearch(event.target.value)}
+                onChange={(event) => updatePanelState({ methodSearch: event.target.value })}
                 className="terminal-input terminal-input-search font-mono text-[13px]"
                 placeholder="按函数名或签名搜索，例如 balanceOf 或 balanceOf(address)"
                 aria-label="搜索合约函数"
@@ -892,33 +934,39 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
                   无{activeTab === "read" ? "读" : "写"}方法
                 </p>
               ) : (
-                currentMethods.map(method => (
-                  <MethodItem
-                    key={`${getMethodKey(method)}-${contract.address}-${chainId}-${address}`}
-                    method={method}
-                    contract={contract}
-                    onCheckWallet={checkWriteWallet}
-                    isWrite={activeTab === "write"}
-                    onExecute={(params, options) =>
-                      activeTab === "write"
-                        ? executeWrite(method, params, options)
-                        : executeRead(method, params)
-                    }
-                    onEstimateGas={
-                      activeTab === "write"
-                        ? (params, options) => estimateGas(method, params, options)
-                        : undefined
-                    }
-                    onSimulate={
-                      activeTab === "write"
-                        ? (params, options) => simulateWrite(method, params, options)
-                        : undefined
-                    }
-                    loading={!!loading[getMethodKey(method)]}
-                    result={results[getMethodKey(method)]}
-                    transaction={transactions[getMethodKey(method)]}
-                  />
-                ))
+                currentMethods.map(method => {
+                  const signature = abiSignature(method);
+                  const methodKey = getMethodKey(method);
+                  return (
+                    <MethodItem
+                      key={`${signature}-${chainId}-${address}`}
+                      method={method}
+                      contract={contract}
+                      formState={methodForms?.[signature]}
+                      onFormStateChange={(update) => updateMethodForm(signature, update)}
+                      onCheckWallet={checkWriteWallet}
+                      isWrite={activeTab === "write"}
+                      onExecute={(params, options) =>
+                        activeTab === "write"
+                          ? executeWrite(method, params, options)
+                          : executeRead(method, params)
+                      }
+                      onEstimateGas={
+                        activeTab === "write"
+                          ? (params, options) => estimateGas(method, params, options)
+                          : undefined
+                      }
+                      onSimulate={
+                        activeTab === "write"
+                          ? (params, options) => simulateWrite(method, params, options)
+                          : undefined
+                      }
+                      loading={!!loading[methodKey]}
+                      result={results[methodKey]}
+                      transaction={transactions[methodKey]}
+                    />
+                  );
+                })
               )}
             </div>
           </>
@@ -926,4 +974,4 @@ export default function ContractInteractView({ contract, onClose, onHistoryUpdat
       </div>
     </animated.div>
   );
-}
+});

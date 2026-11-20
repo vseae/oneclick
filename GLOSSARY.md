@@ -20,6 +20,10 @@ _Avoid_: Orphaned contract
 The workspace for reading from and writing to the currently selected contract.
 _Avoid_: Contract tab, contract window
 
+**Interaction Draft**:
+The raw arguments and optional Value entered for a function signature at a specific contract address on a specific network, including incomplete input. It lasts until the page is refreshed.
+_Avoid_: Transaction draft, saved transaction
+
 **Current Contract**:
 The one contract whose interaction panel is currently open.
 _Avoid_: Active contracts, selected contracts (when referring to multiple items)
