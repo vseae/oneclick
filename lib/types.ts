@@ -11,6 +11,17 @@ export interface ContractRecord {
   directoryId?: number | null;
 }
 
+export interface ContractAbiLookupTarget {
+  address: string;
+  match: { abi: Abi; source: "Etherscan"; name?: string } | null;
+  unavailable: boolean;
+}
+
+export interface ContractAbiLookup {
+  contract: ContractAbiLookupTarget;
+  implementation: ContractAbiLookupTarget | null;
+}
+
 export interface ContractDirectoryRecord {
   id: number;
   name: string;

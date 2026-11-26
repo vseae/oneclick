@@ -28,6 +28,12 @@ _Avoid_: Transaction draft, saved transaction
 The one contract whose interaction panel is currently open.
 _Avoid_: Active contracts, selected contracts (when referring to multiple items)
 
+**Interaction Address**:
+The network-scoped address recorded in the **Contract Catalog** and used as the destination for calls from the **Interaction Panel**.
+
+**ABI Source Address**:
+The address whose verified ABI is selected during automatic import. For a proxy, this can be the **Interaction Address** itself or the implementation address on the same network.
+
 **Contract Selection**:
 The set of contracts chosen in the current network's Contract Catalog for a bulk move or deletion. This set is independent of the Current Contract open in the Interaction Panel.
 _Avoid_: Current contracts, active contracts

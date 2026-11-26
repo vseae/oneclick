@@ -1,7 +1,7 @@
 "use client";
 
 import type { Abi } from "viem";
-import type { ContractDirectoryRecord, MoveContractInput } from "@/lib/types";
+import type { ContractAbiLookup, ContractDirectoryRecord, MoveContractInput } from "@/lib/types";
 
 export interface LocalContractRecord {
   id: number;
@@ -147,6 +147,14 @@ export async function listContractsByChainId(chainId: number): Promise<LocalCont
 
 export async function getContractById(id: number): Promise<LocalContractRecord | null> {
   return fetchJson(`/api/contracts/${id}`, jsonRequest("GET"));
+}
+
+export function listContractAbiChains(signal: AbortSignal): Promise<number[]> {
+  return fetchJson("/api/contracts/abi", { signal });
+}
+
+export function lookupContractAbi(chainId: number, address: string, signal: AbortSignal): Promise<ContractAbiLookup> {
+  return fetchJson(`/api/contracts/abi${buildQuery({ chainId, address })}`, { signal });
 }
 
 export async function upsertContract(input: UpsertContractInput): Promise<{ id: number; updated: boolean }> {

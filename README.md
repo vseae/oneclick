@@ -21,6 +21,8 @@ pnpm dev
 
 Set `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` in `.env.local` using a project ID from [WalletConnect](https://cloud.walletconnect.com/) to enable WalletConnect connections. Open <http://localhost:3006> after starting the server.
 
+Set `ETHERSCAN_API_KEY` in `.env.local` to enable server-side ABI lookups on networks listed by Etherscan V2. Use manual ABI import on other networks or when the key is absent.
+
 The project uses Next.js, React, wagmi, and viem. Contracts and operation history are stored in `data/app.sqlite` on the machine running the server.
 
 ```bash
