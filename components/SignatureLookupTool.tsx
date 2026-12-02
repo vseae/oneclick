@@ -149,9 +149,8 @@ export default function SignatureLookupTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="SIGNATURE_LOOKUP"
+        title="签名反查"
         subtitle="根据 4 字节选择器或 32 字节 Topic 反查函数/事件签名"
-        chip="4BYTE / TOPIC"
       />
 
       <div className="terminal-panel-body space-y-4">

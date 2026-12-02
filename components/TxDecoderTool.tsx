@@ -321,9 +321,8 @@ export default function TxDecoderTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="TX_DECODER_TOOL"
+        title="交易解码"
         subtitle="使用所选 ABI 解码 calldata 或交易哈希"
-        chip="DECODE"
       />
 
       <div className="terminal-panel-body space-y-4">

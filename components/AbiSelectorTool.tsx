@@ -111,9 +111,8 @@ export default function AbiSelectorTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="ABI_SELECTOR_TOOL"
+        title="Selector"
         subtitle="解析 ABI 并生成函数 / 事件 / Error selector"
-        chip="PARSER"
       />
 
       <div className="terminal-panel-body space-y-4">

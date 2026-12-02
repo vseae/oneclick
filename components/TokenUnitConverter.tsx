@@ -83,9 +83,8 @@ export default function TokenUnitConverter() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="TOKEN_UNIT_CONVERTER"
+        title="代币单位换算"
         subtitle="按任意 decimals 在代币数量与最小单位之间互转"
-        chip="DECIMALS"
       />
 
       <div className="terminal-panel-body space-y-3">

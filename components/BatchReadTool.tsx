@@ -387,7 +387,7 @@ export default function BatchReadTool() {
   if (chainId && !multicallAddress) {
     return (
       <div className="terminal-card">
-        <ToolHeader title="BATCH_READ" subtitle="批量读取只读方法" chip="UNSUPPORTED" />
+        <ToolHeader title="批量读取" subtitle="批量读取只读方法" />
         <div className="terminal-panel-body space-y-2">
           <p className="text-[12px] font-medium text-[var(--terminal-orange)]">
             当前网络没有 Multicall3 部署
@@ -407,9 +407,8 @@ export default function BatchReadTool() {
   return (
     <div className="terminal-card">
       <ToolHeader
-        title="BATCH_READ"
+        title="批量读取"
         subtitle="批量读取只读方法：同合约多方法 / 同方法多合约"
-        chip="MULTICALL"
       />
 
       <div className="terminal-panel-body space-y-3">

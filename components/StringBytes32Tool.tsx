@@ -79,9 +79,8 @@ export default function StringBytes32Tool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="STRING_BYTES32"
+        title="String ↔ Bytes32"
         subtitle="UTF-8 字符串与 bytes32 互转（右补零，最多 32 字节）"
-        chip="ABI TYPE"
       />
 
       <div className="terminal-panel-body space-y-3">

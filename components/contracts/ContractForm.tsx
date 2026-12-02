@@ -24,8 +24,6 @@ const formSchema = z.object({
 interface ContractFormProps {
   onSuccess: () => void | Promise<void>;
   defaultChainId?: number;
-  /** Render an icon-only trigger for the compact sidebar header. */
-  compact?: boolean;
 }
 
 function parseChainId(input: string | number | undefined): number | null {
@@ -46,7 +44,7 @@ function parseJsonText(text: string): unknown {
   }
 }
 
-export default function ContractForm({ onSuccess, defaultChainId, compact = false }: ContractFormProps) {
+export default function ContractForm({ onSuccess, defaultChainId }: ContractFormProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [useCustomChain, setUseCustomChain] = useState(false);
@@ -208,13 +206,11 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
     <div>
       <button
         type="button"
-        className={`terminal-btn terminal-btn-primary ${compact ? "terminal-btn-compact" : ""}`}
+        className="terminal-btn terminal-btn-secondary h-8 !px-2.5 !py-0"
         onClick={() => { setDirectory(undefined); setOpen(true); }}
-        aria-label={compact ? "添加合约" : undefined}
-        data-tooltip={compact ? "添加合约" : undefined}
       >
-        <Plus size={16} aria-hidden="true" />
-        {!compact && <span>ADD_CONTRACT</span>}
+        <Plus size={14} aria-hidden="true" />
+        <span>添加合约</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -228,13 +224,13 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
 
           <div className="flex items-center justify-between border-b border-[var(--terminal-separator)] p-5">
             <div className="flex items-center gap-3">
-              <span className="text-[14px] font-medium tracking-[0.01em]">[ADD_CONTRACT]</span>
+              <span className="terminal-section-title">添加合约</span>
               <button
                 type="button"
                 onClick={() => setBatchMode(!batchMode)}
                 className="cursor-pointer text-[12px] text-[var(--terminal-blue)] hover:underline"
               >
-                {batchMode ? "SINGLE_MODE" : "BATCH_MODE"}
+                {batchMode ? "切换为单个添加" : "切换为批量添加"}
               </button>
             </div>
             <button

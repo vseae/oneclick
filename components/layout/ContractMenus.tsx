@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Download, FileCode2, FolderInput, MousePointer2, Pencil, Plug, Trash2, X } from "lucide-react";
+import ContractAddressActions from "@/components/contracts/ContractAddressActions";
 
 export type SortBy = "newest" | "oldest" | "name-asc" | "name-desc";
 export type ContractMenuAction = "open" | "edit" | "selector" | "move" | "delete" | "select" | "exitSelection";
@@ -12,28 +13,24 @@ interface MenuPosition {
   y: number;
 }
 
-interface ActionsMenuProps {
+export function ActionMenu({ position, label, onClose, children }: {
   position: MenuPosition;
-  selectionMode: boolean;
-  selectedCount: number;
-  onAction: (action: ContractMenuAction) => void;
-  onCopyAbi: () => void;
-  onFetchAbi: () => void;
+  label: string;
   onClose: (restoreFocus?: boolean) => void;
-}
-
-export function ActionsMenu({ position, selectionMode, selectedCount, onAction, onCopyAbi, onFetchAbi, onClose }: ActionsMenuProps) {
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const menuItemSelector = '[role="menuitem"]:not(:disabled)';
 
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    ref.current?.querySelector<HTMLElement>(menuItemSelector)?.focus();
   }, []);
 
   if (typeof document === "undefined") return null;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')
+      event.currentTarget.querySelectorAll<HTMLElement>(menuItemSelector)
     );
     const index = items.indexOf(document.activeElement as HTMLElement);
 
@@ -53,8 +50,8 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
     <div
       ref={ref}
       role="menu"
-      aria-label="合约操作"
-      className="fixed z-[90] max-h-[calc(100dvh-16px)] w-44 overflow-y-auto overscroll-contain border border-[var(--terminal-separator)] bg-white p-1 shadow-lg"
+      aria-label={label}
+      className="fixed z-[90] max-h-[calc(100dvh-16px)] w-48 overflow-y-auto overscroll-contain rounded-lg border border-[var(--terminal-separator)] bg-[var(--terminal-card)] p-1 shadow-lg"
       style={{ left: position.x, top: position.y }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={handleKeyDown}
@@ -62,6 +59,27 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose();
       }}
     >
+      {children}
+    </div>,
+    document.body
+  );
+}
+
+interface ActionsMenuProps {
+  position: MenuPosition;
+  address: string;
+  chainId: number;
+  selectionMode: boolean;
+  selectedCount: number;
+  onAction: (action: ContractMenuAction) => void;
+  onCopyAbi: () => void;
+  onFetchAbi: () => void;
+  onClose: (restoreFocus?: boolean) => void;
+}
+
+export function ActionsMenu({ position, address, chainId, selectionMode, selectedCount, onAction, onCopyAbi, onFetchAbi, onClose }: ActionsMenuProps) {
+  return (
+    <ActionMenu position={position} label="合约操作" onClose={onClose}>
       <button type="button" role="menuitem" onClick={() => onAction(selectionMode ? "exitSelection" : "select")} className="menu-item">
         {selectionMode ? <X size={14} aria-hidden="true" /> : <MousePointer2 size={14} aria-hidden="true" />}
         {selectionMode ? "退出选择" : "选中"}
@@ -73,6 +91,7 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
       <button type="button" role="menuitem" onClick={() => onAction("edit")} className="menu-item">
         <Pencil size={14} aria-hidden="true" />编辑合约
       </button>
+      <ContractAddressActions address={address} chainId={chainId} onMenuAction={() => onClose(true)} />
       <button type="button" role="menuitem" onClick={() => onAction("selector")} className="menu-item">
         <FileCode2 size={14} aria-hidden="true" />查看 Selector
       </button>
@@ -80,7 +99,7 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
         <Copy size={14} aria-hidden="true" />复制 ABI
       </button>
       <button type="button" role="menuitem" onClick={onFetchAbi} className="menu-item">
-        <Download size={14} aria-hidden="true" />拉取abi
+        <Download size={14} aria-hidden="true" />拉取 ABI
       </button>
       <button type="button" role="menuitem" onClick={() => onAction("move")} className="menu-item">
         <FolderInput size={14} aria-hidden="true" />{selectedCount > 1 ? `批量移动 (${selectedCount})` : "移动到目录"}
@@ -88,8 +107,7 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
       <button type="button" role="menuitem" onClick={() => onAction("delete")} className="menu-item text-[var(--terminal-red)]">
         <Trash2 size={14} aria-hidden="true" />{selectedCount > 1 ? `批量删除 (${selectedCount})` : "删除合约"}
       </button>
-    </div>,
-    document.body
+    </ActionMenu>
   );
 }
 
@@ -121,7 +139,7 @@ export function SortMenu({ position, sortBy, onSelect, onClose }: SortMenuProps)
       ref={ref}
       role="menu"
       aria-label="合约排序"
-      className="fixed z-[90] w-44 border border-[var(--terminal-separator)] bg-white p-1 shadow-lg"
+      className="fixed z-[90] w-44 rounded-lg border border-[var(--terminal-separator)] bg-[var(--terminal-card)] p-1 shadow-lg"
       style={{ left: position.x, top: position.y }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {

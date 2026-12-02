@@ -5,13 +5,15 @@ import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownAZ,
-  BookOpenText,
   Download,
+  FileCode2,
   FileUp,
   FolderPlus,
   FolderInput,
   LoaderCircle,
-  MoreVertical,
+  MoreHorizontal,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -24,15 +26,16 @@ import { deleteContract, deleteContracts, deleteDirectory, exportLocalData, list
 import { contractKeys, directoryKeys, useDirectories } from "@/lib/queries";
 import type { ContractDirectoryRecord, ContractRecord } from "@/lib/types";
 import type { DirectoryDialogMode } from "@/components/contracts/ContractDirectoryDialog";
-import ContractAddressActions from "@/components/contracts/ContractAddressActions";
 import ContractDirectoryCatalog from "@/components/layout/ContractDirectoryCatalog";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { ActionsMenu, SortMenu, type ContractMenuAction, type SortBy } from "@/components/layout/ContractMenus";
+import { ActionMenu, ActionsMenu, SortMenu, type ContractMenuAction, type SortBy } from "@/components/layout/ContractMenus";
 
 const ContractForm = dynamic(() => import("@/components/contracts/ContractForm"), {
   ssr: false,
   loading: () => (
-    <span className="terminal-btn terminal-btn-primary terminal-btn-compact opacity-50" aria-hidden="true" />
+    <button type="button" className="terminal-btn terminal-btn-secondary h-8 !px-2.5 !py-0" disabled>
+      <Plus size={14} aria-hidden="true" />添加合约
+    </button>
   ),
 });
 const ImportContractsDialog = dynamic(() => import("@/components/contracts/ImportContractsDialog"), { ssr: false });
@@ -43,6 +46,8 @@ const ContractDirectoryDialog = dynamic(() => import("@/components/contracts/Con
 type ActiveMenu =
   | { kind: "actions"; contract: ContractRecord; x: number; y: number }
   | { kind: "sort"; x: number; y: number }
+  | { kind: "catalog"; x: number; y: number }
+  | { kind: "directory"; directory: ContractDirectoryRecord; x: number; y: number }
   | null;
 
 interface SideNavProps {
@@ -355,14 +360,25 @@ export default function SideNav({
       selectionAnchor.current = contract.id;
       setSelection({ chainId: currentChainId, active: true, ids: [contract.id] });
     }
-    const position = clampMenuPosition(x, y, 184, 316);
+    const position = clampMenuPosition(x, y, 192, 350);
     setMenu({ kind: "actions", contract, ...position });
   };
 
   const openActionsFromButton = (contract: ContractRecord, anchor: HTMLElement) => {
     menuTriggerRef.current = anchor;
     const rect = anchor.getBoundingClientRect();
-    openActionsMenu(contract, rect.right - 184, rect.bottom + 4);
+    openActionsMenu(contract, rect.right - 192, rect.bottom + 4);
+  };
+
+  const toggleSidebarMenu = (anchor: HTMLElement, directory?: ContractDirectoryRecord) => {
+    if ((!directory && menu?.kind === "catalog") || (menu?.kind === "directory" && directory?.id === menu.directory.id)) {
+      closeMenu(true);
+      return;
+    }
+    menuTriggerRef.current = anchor;
+    const rect = anchor.getBoundingClientRect();
+    const position = clampMenuPosition(rect.right - 192, rect.bottom + 4, 192, directory ? 80 : 152);
+    setMenu(directory ? { kind: "directory", directory, ...position } : { kind: "catalog", ...position });
   };
 
   const openSortMenu = (anchor: HTMLElement) => {
@@ -578,97 +594,67 @@ export default function SideNav({
 
   return (
     <aside className="terminal-sidebar" aria-label="当前网络合约信息">
-      <div className="border-b border-[var(--terminal-separator)] bg-white/90 px-3 py-3">
-        <div className="mb-3 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--terminal-blue)]/20 bg-[var(--terminal-blue)]/10 text-[var(--terminal-blue)]">
-            <BookOpenText size={17} aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-semibold text-[var(--terminal-blue)]">CONTRACTS</p>
-            {onChangeChainId && visibleChainId ? (
-              <select
-                aria-label="合约目录网络"
-                className="terminal-input terminal-input-compact mt-1 h-8 !text-[12px]"
-                value={visibleChainId}
-                onChange={(event) => { closeMenu(); onChangeChainId(Number(event.target.value)); }}
-                disabled={selectionBusy}
-              >
-                {[...availableChainIds].map((id) => (
-                  <option key={id} value={id}>{SUPPORTED_CHAINS.find((chain) => chain.id === id)?.name ?? `Chain ${id}`}</option>
-                ))}
-              </select>
-            ) : (
-              <p className="text-[10px] text-[var(--terminal-text-secondary)]">
-                {visibleChainId ? `Chain ${visibleChainId}` : "加载网络…"}
-              </p>
-            )}
+      <div className="border-b border-[var(--terminal-separator)] px-3.5 py-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-[14px] font-semibold">合约目录</h2>
+          <div className="flex shrink-0 items-center gap-1">
+            <ContractForm defaultChainId={currentChainId} onSuccess={onCatalogChanged} />
+            <button
+              type="button"
+              className="side-icon"
+              aria-label="目录操作"
+              aria-haspopup="menu"
+              aria-expanded={menu?.kind === "catalog"}
+              aria-busy={fetchingAllAbis}
+              data-tooltip="目录操作"
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleSidebarMenu(event.currentTarget);
+              }}
+            >
+              {fetchingAllAbis ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <MoreHorizontal size={16} aria-hidden="true" />}
+            </button>
           </div>
         </div>
 
-        <div className="mb-2 flex items-center justify-end gap-1">
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              data-tooltip="新建目录"
-              aria-label="新建目录"
-              onClick={() => { if (currentChainId) setDirectoryDialog({ kind: "create", chainId: currentChainId }); }}
-              disabled={!currentChainId}
-              className="side-icon disabled:cursor-not-allowed disabled:opacity-40"
+        <div className="mb-2 flex items-center gap-1">
+          {onChangeChainId && visibleChainId ? (
+            <select
+              aria-label="合约目录网络"
+              className="terminal-input h-8 min-w-0 flex-1 !px-2.5 !py-0"
+              value={visibleChainId}
+              onChange={(event) => { closeMenu(); onChangeChainId(Number(event.target.value)); }}
+              disabled={selectionBusy}
             >
-              <FolderPlus size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-tooltip="导出全部本地数据"
-              aria-label="导出全部本地数据"
-              onClick={() => void exportData()}
-              className="side-icon"
-            >
-              <Download size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-tooltip="导入 JSON"
-              aria-label="导入 JSON"
-              onClick={() => setImportOpen(true)}
-              disabled={!currentChainId}
-              className="side-icon disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <FileUp size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-tooltip="拉取所有合约的 ABI"
-              aria-label="拉取所有合约的 ABI"
-              aria-busy={fetchingAllAbis}
-              onClick={() => void fetchAllContractAbis()}
-              disabled={!visibleChainId || !contracts.length || fetchingAllAbis}
-              className="side-icon disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {fetchingAllAbis ? <LoaderCircle size={14} className="motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-            </button>
-            <ContractForm compact defaultChainId={currentChainId} onSuccess={onCatalogChanged} />
-            <button
-              type="button"
-              data-tooltip="排序"
-              aria-label="合约排序"
-              aria-haspopup="menu"
-              aria-expanded={menu?.kind === "sort"}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (menu?.kind === "sort") closeMenu(true);
-                else openSortMenu(event.currentTarget);
-              }}
-              className="side-icon"
-            >
-              <ArrowDownAZ size={14} aria-hidden="true" />
-            </button>
-          </div>
+              {[...availableChainIds].map((id) => (
+                <option key={id} value={id}>{SUPPORTED_CHAINS.find((chain) => chain.id === id)?.name ?? `Chain ${id}`}</option>
+              ))}
+            </select>
+          ) : (
+            <p className="flex-1 px-1 text-[12px] text-[var(--terminal-text-secondary)]">
+              {visibleChainId ? SUPPORTED_CHAINS.find((chain) => chain.id === visibleChainId)?.name ?? `Chain ${visibleChainId}` : "加载网络…"}
+            </p>
+          )}
+          <button
+            type="button"
+            data-tooltip="排序"
+            aria-label="合约排序"
+            aria-haspopup="menu"
+            aria-expanded={menu?.kind === "sort"}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (menu?.kind === "sort") closeMenu(true);
+              else openSortMenu(event.currentTarget);
+            }}
+            className="side-icon shrink-0"
+          >
+            <ArrowDownAZ size={16} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="relative">
           <Search
-            size={14}
+            size={15}
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--terminal-text-secondary)]"
             aria-hidden="true"
           />
@@ -676,8 +662,8 @@ export default function SideNav({
             ref={searchInputRef}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="terminal-input terminal-input-search h-8 pr-2 text-[12px]"
-            placeholder="搜索名称或地址..."
+            className="terminal-input terminal-input-search h-8 !py-0"
+            placeholder="搜索名称或地址"
             aria-label="搜索合约名称或地址"
             autoComplete="off"
             spellCheck={false}
@@ -713,7 +699,7 @@ export default function SideNav({
         role="region"
         aria-label="合约列表"
         tabIndex={0}
-        className={`min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2 outline-none ${selectionMode ? "select-none cursor-crosshair" : ""}`}
+        className={`terminal-scroll min-h-0 flex-1 overflow-y-auto p-2 outline-none ${selectionMode ? "select-none cursor-crosshair" : ""}`}
         onDragStart={() => { clearLongPress(); closeMenu(); }}
         onKeyDown={(event) => {
           if (selectionMode && !selectionBusy && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && !(event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) {
@@ -776,75 +762,70 @@ export default function SideNav({
             selectedContracts={selectedContracts}
             disabled={selectionBusy}
             onCollapseChange={() => { selectionAnchor.current = null; }}
-            onRename={(directory) => setDirectoryDialog({ kind: "rename", directory })}
-            onDelete={setDeleteDirectoryTarget}
+            openDirectoryMenuId={menu?.kind === "directory" ? menu.directory.id : undefined}
+            onOpenDirectoryMenu={toggleSidebarMenu}
             onMove={moveToDirectory}
             renderContract={(contract) => {
-            const isCurrent = currentContractId === contract.id;
-            const isSelected = selectionMode && selectedIds.has(contract.id);
-            const isMenuOpen = menu?.kind === "actions" && menu.contract.id === contract.id;
-            return (
-              <div
-                key={contract.id}
-                className={`group flex items-stretch border transition-colors ${
-                  isSelected
-                    ? "border-[var(--terminal-blue)] bg-[var(--terminal-blue)]/15 ring-1 ring-inset ring-[var(--terminal-blue)]/30"
-                    : isCurrent && !selectionMode
-                    ? "border-[var(--terminal-blue)] bg-[var(--terminal-blue)]/10"
-                    : "border-[var(--terminal-separator)] bg-[var(--terminal-card)] hover:bg-[var(--terminal-hover)]"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={(event) => clickContract(contract, event)}
-                  aria-pressed={selectionMode ? isSelected : undefined}
-                  data-tooltip={selectionMode ? `${isSelected ? "取消选中" : "选中"} ${contract.name}` : `打开 ${contract.name} 交互面板`}
-                  disabled={selectionBusy}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (event.ctrlKey && event.button === 0) {
-                      clickContract(contract, event);
-                      return;
-                    }
-                    menuTriggerRef.current = event.currentTarget;
-                    openActionsMenu(contract, event.clientX, event.clientY);
-                  }}
-                  onTouchStart={(event) => startLongPress(contract, event)}
-                  onTouchEnd={endLongPress}
-                  onTouchMove={clearLongPress}
-                  onTouchCancel={() => { clearLongPress(); longPressOpened.current = false; suppressNextClick.current = false; }}
-                  className="min-w-0 flex-1 cursor-default px-2.5 py-2 text-left focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+              const isCurrent = currentContractId === contract.id;
+              const isSelected = selectionMode && selectedIds.has(contract.id);
+              const isMenuOpen = menu?.kind === "actions" && menu.contract.id === contract.id;
+              return (
+                <div
+                  key={contract.id}
+                  className={`group flex items-center rounded-md transition-colors ${isSelected || (isCurrent && !selectionMode)
+                    ? "bg-[var(--terminal-selected)] text-[var(--terminal-blue)]"
+                    : "hover:bg-[var(--terminal-hover)]"
+                  }`}
                 >
-                  <div className="truncate text-[12px] font-medium">{contract.name}</div>
-                  <p className="truncate font-mono text-[11px] text-[var(--terminal-text-secondary)]">
-                    {shortAddress(contract.address)}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-[var(--terminal-text-secondary)]">
-                    ABI: {Array.isArray(contract.abi) ? contract.abi.length : 0}
-                  </p>
-                </button>
-
-                <div className="my-1 mr-1 flex shrink-0 items-center self-start">
-                  <ContractAddressActions address={contract.address} chainId={contract.chainId} />
                   <button
                     type="button"
-                    onClick={(event) => {
+                    onClick={(event) => clickContract(contract, event)}
+                    aria-pressed={selectionMode ? isSelected : undefined}
+                    aria-current={!selectionMode && isCurrent ? "true" : undefined}
+                    data-tooltip={selectionMode ? `${isSelected ? "取消选中" : "选中"} ${contract.name}` : `打开 ${contract.name} 交互面板`}
+                    disabled={selectionBusy}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
                       event.stopPropagation();
-                      if (isMenuOpen) closeMenu(true);
-                      else openActionsFromButton(contract, event.currentTarget);
+                      if (event.ctrlKey && event.button === 0) {
+                        clickContract(contract, event);
+                        return;
+                      }
+                      menuTriggerRef.current = event.currentTarget;
+                      openActionsMenu(contract, event.clientX, event.clientY);
                     }}
-                    className="side-icon shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
-                    aria-label={`管理合约 ${contract.name}`}
-                    aria-haspopup="menu"
-                    aria-expanded={isMenuOpen}
-                    data-tooltip="合约操作"
+                    onTouchStart={(event) => startLongPress(contract, event)}
+                    onTouchEnd={endLongPress}
+                    onTouchMove={clearLongPress}
+                    onTouchCancel={() => { clearLongPress(); longPressOpened.current = false; suppressNextClick.current = false; }}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
                   >
-                    <MoreVertical size={14} aria-hidden="true" />
+                    <FileCode2 size={15} strokeWidth={1.75} className={`shrink-0 ${isSelected || (isCurrent && !selectionMode) ? "" : "text-[var(--terminal-text-secondary)]"}`} aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] leading-snug font-medium">{contract.name}</span>
+                      <span className="block truncate font-mono text-[11px] leading-snug text-[var(--terminal-text-secondary)]">{shortAddress(contract.address)}</span>
+                    </span>
                   </button>
+
+                  <div className="mr-0.5 flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (isMenuOpen) closeMenu(true);
+                        else openActionsFromButton(contract, event.currentTarget);
+                      }}
+                      className="side-icon shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+                      aria-label={`管理合约 ${contract.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
+                      data-tooltip="合约操作"
+                    >
+                      <MoreHorizontal size={16} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
+              );
             }}
           />
         ) : null}
@@ -857,6 +838,8 @@ export default function SideNav({
       {menu?.kind === "actions" && (
         <ActionsMenu
           position={{ x: menu.x, y: menu.y }}
+          address={menu.contract.address}
+          chainId={menu.contract.chainId}
           selectionMode={selectionMode}
           selectedCount={selectionMode && selectedIds.has(menu.contract.id) ? selectedContracts.length : 1}
           onAction={runMenuAction}
@@ -864,6 +847,52 @@ export default function SideNav({
           onFetchAbi={fetchContractAbi}
           onClose={closeMenu}
         />
+      )}
+
+      {menu?.kind === "catalog" && (
+        <ActionMenu position={menu} label="目录操作" onClose={closeMenu}>
+          <button type="button" role="menuitem" className="menu-item" disabled={!currentChainId} onClick={() => {
+            closeMenu(true);
+            if (currentChainId) setDirectoryDialog({ kind: "create", chainId: currentChainId });
+          }}>
+            <FolderPlus size={14} aria-hidden="true" />新建目录
+          </button>
+          <button type="button" role="menuitem" className="menu-item" disabled={!currentChainId} onClick={() => {
+            closeMenu(true);
+            setImportOpen(true);
+          }}>
+            <FileUp size={14} aria-hidden="true" />导入 JSON
+          </button>
+          <button type="button" role="menuitem" className="menu-item" onClick={() => {
+            closeMenu(true);
+            void exportData();
+          }}>
+            <Download size={14} aria-hidden="true" />导出全部本地数据
+          </button>
+          <button type="button" role="menuitem" className="menu-item" disabled={!visibleChainId || !contracts.length || fetchingAllAbis} onClick={() => {
+            closeMenu(true);
+            void fetchAllContractAbis();
+          }}>
+            <RefreshCw size={14} aria-hidden="true" />拉取所有合约的 ABI
+          </button>
+        </ActionMenu>
+      )}
+
+      {menu?.kind === "directory" && (
+        <ActionMenu key={menu.directory.id} position={menu} label={`目录操作 ${menu.directory.name}`} onClose={closeMenu}>
+          <button type="button" role="menuitem" className="menu-item" onClick={() => {
+            closeMenu(true);
+            setDirectoryDialog({ kind: "rename", directory: menu.directory });
+          }}>
+            <Pencil size={14} aria-hidden="true" />修改目录名称
+          </button>
+          <button type="button" role="menuitem" className="menu-item text-[var(--terminal-red)]" onClick={() => {
+            closeMenu(true);
+            setDeleteDirectoryTarget(menu.directory);
+          }}>
+            <Trash2 size={14} aria-hidden="true" />删除目录
+          </button>
+        </ActionMenu>
       )}
 
       {menu?.kind === "sort" && (
@@ -923,7 +952,7 @@ export default function SideNav({
 
       <ConfirmDialog
         isOpen={deleteTargets.length > 0}
-        title={deleteTargets.length > 1 ? "批量删除合约" : "DELETE_CONTRACT"}
+        title={deleteTargets.length > 1 ? "批量删除合约" : "删除合约"}
         message={deleteTargets.length ? `确定删除${deleteTargets.length > 1 ? `选中的 ${deleteTargets.length} 个合约（${deleteTargets.slice(0, 3).map((contract) => contract.name).join("、")}${deleteTargets.length > 3 ? "等" : ""}）` : ` ${deleteTargets[0].name}`}？这些合约的历史日志也会一并删除。` : ""}
         confirmText={deleting ? "删除中…" : "删除"}
         cancelText="取消"

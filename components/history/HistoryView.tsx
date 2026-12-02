@@ -5,9 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { clearHistory as clearLocalHistory, type LocalHistoryRecord } from "@/lib/local-store";
 import { historyKeys, useHistory } from "@/lib/queries";
-import { useSpring, animated, useTrail } from "react-spring";
 import { Trash2, Clock } from "lucide-react";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
 import ValueDisplay from "@/components/ValueDisplay";
 import { formatNativeAmount } from "@/lib/native-currency";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
@@ -15,7 +13,6 @@ import TransactionHash from "@/components/TransactionHash";
 
 export default function HistoryView({ chainId }: { chainId: number }) {
   const queryClient = useQueryClient();
-  const reducedMotion = useReducedMotion();
   const { data: history = [], isPending, error } = useHistory(chainId);
   const [methodFilter, setMethodFilter] = useState<"all" | "read" | "write">("all");
 
@@ -44,20 +41,6 @@ export default function HistoryView({ chainId }: { chainId: number }) {
     });
   }, [history, methodFilter]);
 
-  const trail = useTrail(filteredHistory.length, {
-    from: { opacity: 0, transform: "translateY(8px)" },
-    to: { opacity: 1, transform: "translateY(0px)" },
-    config: { tension: 280, friction: 24 },
-    immediate: reducedMotion,
-  });
-
-  const fadeIn = useSpring({
-    from: { opacity: 0 },
-    to: { opacity: 1 },
-    config: { duration: 300 },
-    immediate: reducedMotion,
-  });
-
   const formatTime = (timestamp: string) => {
     try {
       return new Intl.DateTimeFormat("zh-CN", {
@@ -73,7 +56,7 @@ export default function HistoryView({ chainId }: { chainId: number }) {
         id="system-logs"
         role="region"
         aria-label="系统日志"
-        className="terminal-card scroll-mt-20 p-16 flex items-center justify-center"
+        className="terminal-card flex scroll-mt-20 items-center justify-center p-10"
         aria-live="polite"
       >
         <div className="w-6 h-6 border-2 border-[var(--terminal-blue)] border-t-transparent rounded-full animate-spin" role="status">
@@ -84,50 +67,39 @@ export default function HistoryView({ chainId }: { chainId: number }) {
   }
 
   return (
-    <animated.div
+    <section
       id="system-logs"
       role="region"
       aria-label="系统日志"
-      style={fadeIn}
-      className="terminal-card scroll-mt-20 bg-[var(--terminal-card)]"
+      className="terminal-card scroll-mt-20"
     >
-      <div className="border-b border-[var(--terminal-separator)] p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="terminal-section-title">[SYSTEM_LOGS]</h2>
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
-            <ValueDecimalsControl />
-            {history.length > 0 && (
-              <button onClick={clearHistory} className="terminal-btn terminal-btn-secondary text-[var(--terminal-red)]">
-                <Trash2 size={14} aria-hidden="true" />
-                <span>清空</span>
-              </button>
-            )}
-          </div>
-        </div>
+      <div className="terminal-panel-header flex flex-wrap items-center justify-between gap-2">
+        <h2 className="terminal-section-title">日志</h2>
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="日志筛选"
-            className="flex gap-1 p-1 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]"
+            className="terminal-segment"
           >
             {(["all", "read", "write"] as const).map((type) => (
               <button
                 key={type}
+                type="button"
                 aria-pressed={methodFilter === type}
                 onClick={() => setMethodFilter(type)}
-                className={`px-3 py-1.5 text-[11px] font-medium tracking-[0.01em] transition-colors cursor-pointer border ${
-                  methodFilter === type
-                    ? "bg-[var(--terminal-card)] border-[var(--terminal-blue)] text-[var(--terminal-blue)]"
-                    : "border-transparent text-[var(--terminal-text-secondary)]"
-                }`}
+                data-active={methodFilter === type}
+                className="terminal-segment-item"
               >
-                {type === "all" ? "ALL" : type === "read" ? "READ" : "WRITE"}
+                {type === "all" ? "全部" : type === "read" ? "读取" : "写入"}
               </button>
             ))}
           </div>
-          <span className="terminal-chip ml-auto">
-            Chain {chainId}
-          </span>
+          <ValueDecimalsControl />
+          {history.length > 0 && (
+            <button type="button" onClick={clearHistory} className="side-icon !text-[var(--terminal-red)]" aria-label="清空日志" data-tooltip="清空日志">
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -139,71 +111,58 @@ export default function HistoryView({ chainId }: { chainId: number }) {
         }
       >
         {history.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-12 h-12 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-center mx-auto mb-3" aria-hidden="true">
-              <Clock size={20} className="text-[var(--terminal-text-secondary)]" />
-            </div>
-            <p className="text-[15px] font-medium">暂无日志记录</p>
-            <p className="text-[13px] text-[var(--terminal-text-secondary)] mt-1">执行合约读写后会实时写入此区域</p>
+          <div className="px-4 py-8 text-center">
+            <Clock size={18} className="mx-auto mb-2 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
+            <p className="text-[13px] font-medium">暂无日志</p>
+            <p className="mt-1 text-[12px] text-[var(--terminal-text-secondary)]">调用合约函数后，结果会显示在这里。</p>
           </div>
         ) : filteredHistory.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-12 h-12 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-center mx-auto mb-3" aria-hidden="true">
-              <Clock size={20} className="text-[var(--terminal-text-secondary)]" />
-            </div>
-            <p className="text-[15px] font-medium">无匹配日志</p>
-            <p className="text-[13px] text-[var(--terminal-text-secondary)] mt-1">请调整筛选条件后重试</p>
+          <div className="px-4 py-8 text-center">
+            <p className="text-[13px] text-[var(--terminal-text-secondary)]">没有符合筛选条件的日志</p>
           </div>
         ) : (
           <div className="divide-y divide-[var(--terminal-separator)]">
-            {trail.map((style, i) => {
-              const item = filteredHistory[i];
-              return (
-                <animated.div key={item.id} style={style} className="p-4 hover:bg-[var(--terminal-hover)] transition-colors">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[14px] font-medium truncate">{item.contractName}</span>
-                      <span className={`text-[10px] font-medium tracking-[0.08em] px-2 py-0.5 border shrink-0  ${
-                        item.methodType === "read"
-                          ? "border-[var(--terminal-green)]/40 bg-[var(--terminal-green)]/10 text-[var(--terminal-green)]"
-                          : "border-[var(--terminal-blue)]/40 bg-[var(--terminal-blue)]/10 text-[var(--terminal-blue)]"
-                      }`}>
-                        {item.methodType === "read" ? "Read" : "Write"}
-                      </span>
-                    </div>
-                    <span className="text-[12px] text-[var(--terminal-text-secondary)] tabular-nums shrink-0 ml-2">
-                      {formatTime(item.timestamp)}
+            {filteredHistory.map((item) => (
+              <div key={item.id} className="p-4 transition-colors hover:bg-[var(--terminal-hover)]">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[14px] font-medium truncate">{item.contractName}</span>
+                    <span className="shrink-0 rounded bg-[var(--terminal-fill-strong)] px-1.5 py-0.5 text-[11px] text-[var(--terminal-text-secondary)]">
+                      {item.methodType === "read" ? "读取" : "写入"}
                     </span>
                   </div>
-                  <p className="mb-1 text-[13px] font-mono text-[var(--terminal-text-secondary)] truncate">[{item.methodName}]</p>
-                  {item.params.length > 0 && (
-                    <p className="text-[12px] text-[var(--terminal-text-secondary)] truncate">PARAMS: {JSON.stringify(item.params)}</p>
-                  )}
-                  {item.value && (
-                    <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                      VALUE: {formatNativeAmount(BigInt(item.value), item.chainId)}
-                      <span className="ml-1 font-mono opacity-60">({item.value} 最小单位)</span>
-                    </p>
-                  )}
-                  {item.result && (
-                    <div className="mt-1 text-[12px] text-[var(--terminal-green)] break-all">
-                      RESULT: <ValueDisplay value={item.result} />
-                    </div>
-                  )}
-                  {item.error && (
-                    <p className="mt-1 text-[12px] text-[var(--terminal-red)] break-all">ERROR: {item.error}</p>
-                  )}
-                  {item.txHash && (
-                    <div className="text-[12px] font-mono text-[var(--terminal-text-secondary)] mt-1">
-                      Tx: <TransactionHash hash={item.txHash} chainId={item.chainId} abbreviated />
-                    </div>
-                  )}
-                </animated.div>
-              );
-            })}
+                  <span className="text-[12px] text-[var(--terminal-text-secondary)] tabular-nums shrink-0 ml-2">
+                    {formatTime(item.timestamp)}
+                  </span>
+                </div>
+                <p className="mb-1 truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]">{item.methodName}</p>
+                {item.params.length > 0 && (
+                  <p className="truncate text-[12px] text-[var(--terminal-text-secondary)]">参数：{JSON.stringify(item.params)}</p>
+                )}
+                {item.value && (
+                  <p className="text-[12px] text-[var(--terminal-text-secondary)]">
+                    金额：{formatNativeAmount(BigInt(item.value), item.chainId)}
+                    <span className="ml-1 font-mono opacity-60">({item.value} 最小单位)</span>
+                  </p>
+                )}
+                {item.result && (
+                  <div className="mt-1 text-[12px] text-[var(--terminal-green)] break-all">
+                    结果：<ValueDisplay value={item.result} />
+                  </div>
+                )}
+                {item.error && (
+                  <p className="mt-1 break-all text-[12px] text-[var(--terminal-red)]">错误：{item.error}</p>
+                )}
+                {item.txHash && (
+                  <div className="text-[12px] font-mono text-[var(--terminal-text-secondary)] mt-1">
+                    Tx: <TransactionHash hash={item.txHash} chainId={item.chainId} abbreviated />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>
-    </animated.div>
+    </section>
   );
 }

@@ -96,7 +96,7 @@ export default function DiamondTool() {
 
   return (
     <div className="terminal-card">
-      <ToolHeader title="DIAMOND" subtitle="查询 ERC‑2535 Diamond 的 Facet 地址与方法" />
+      <ToolHeader title="Diamond 解析" subtitle="查询 ERC‑2535 Diamond 的 Facet 地址与方法" />
       <div className="terminal-panel-body space-y-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
           <label className="grid gap-1.5 text-xs">

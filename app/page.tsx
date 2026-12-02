@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, memo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useAccount } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plug } from "lucide-react";
+import { FileCode2 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import SideNav from "@/components/layout/SideNav";
 import ToolPanel from "@/components/layout/ToolPanel";
@@ -23,20 +23,6 @@ const MAX_OPEN_PANELS = 8;
 function getContractTargetKey(contract: ContractRecord) {
   return `${contract.chainId}:${contract.address.toLowerCase()}`;
 }
-
-const EmptyState = memo(function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
-  return (
-    <div className="terminal-card bg-[var(--terminal-card)]">
-      <div className="flex flex-col items-center justify-center py-14">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
-          {icon}
-        </div>
-        <h3 className="mb-1 text-[14px] font-medium tracking-[0.01em] text-[var(--terminal-text)]">{title}</h3>
-        <p className="text-[12px] font-normal text-[var(--terminal-text-secondary)]">{subtitle}</p>
-      </div>
-    </div>
-  );
-});
 
 export default function Home() {
   const { isConnected, chainId: accountChainId } = useAccount();
@@ -122,7 +108,7 @@ export default function Home() {
   }, [queryClient, chainId]);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[var(--terminal-bg)] text-[var(--terminal-text)]">
+    <div className="min-h-dvh bg-[var(--terminal-bg)] text-[var(--terminal-text)]">
       <Header />
       <SideNav
         contracts={contracts}
@@ -137,47 +123,52 @@ export default function Home() {
         onCatalogChanged={handleCatalogChanged}
       />
 
-      <main className="min-w-0 pt-14 md:pl-64">
-        <div className="space-y-2 p-2 md:p-3">
-          <div className="terminal-main-grid">
-            <div className="terminal-main-contract min-w-0">
-              {visiblePanelIds.map((id) => {
-                const contract = contractById.get(id);
-                if (!contract) return null;
-                const isCurrent = visibleCurrentContract?.id === id;
-                const targetKey = getContractTargetKey(contract);
-                return (
-                  <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
-                    <ContractInteractView
-                      contract={contract}
-                      isCurrent={isCurrent}
-                      panelState={panelStates[targetKey]}
-                      onPanelStateChange={handlePanelStateChange}
-                      onClose={handleClosePanel}
-                      onHistoryUpdate={handleHistoryUpdate}
-                    />
+      <main className="terminal-workspace">
+        <div className="terminal-main-grid">
+          <div className="terminal-main-contract min-w-0">
+            {visiblePanelIds.map((id) => {
+              const contract = contractById.get(id);
+              if (!contract) return null;
+              const isCurrent = visibleCurrentContract?.id === id;
+              const targetKey = getContractTargetKey(contract);
+              return (
+                <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
+                  <ContractInteractView
+                    contract={contract}
+                    isCurrent={isCurrent}
+                    panelState={panelStates[targetKey]}
+                    onPanelStateChange={handlePanelStateChange}
+                    onClose={handleClosePanel}
+                    onHistoryUpdate={handleHistoryUpdate}
+                  />
+                </div>
+              );
+            })}
+            {!visibleCurrentContract && (
+              <section className="terminal-card" aria-labelledby="contract-workspace-title">
+                <div className="terminal-panel-header">
+                  <h2 id="contract-workspace-title" className="terminal-section-title">合约交互</h2>
+                </div>
+                <div className="flex min-h-56 flex-col items-center justify-center px-5 py-12 text-center md:min-h-72">
+                  <div className="mb-4 grid size-12 place-items-center rounded-xl bg-[var(--terminal-fill-strong)] text-[var(--terminal-text-secondary)]">
+                    <FileCode2 size={23} strokeWidth={1.7} aria-hidden="true" />
                   </div>
-                );
-              })}
-              {!visibleCurrentContract && (
-                <EmptyState
-                  icon={<Plug size={24} className="text-[var(--terminal-text-secondary)]" />}
-                  title="Select Contract"
-                  subtitle="请从左侧合约列表选择一个合约以打开交互面板"
-                />
-              )}
-            </div>
-
-            <div className="terminal-main-tools min-w-0">
-              <ToolPanel />
-            </div>
-
-            {chainId !== undefined && (
-              <div className="terminal-main-logs min-w-0">
-                <HistoryView chainId={chainId} />
-              </div>
+                  <h3 className="text-base font-semibold">选择一个合约</h3>
+                  <p className="mt-1.5 text-[13px] text-[var(--terminal-text-secondary)]">从合约目录打开合约，查看并调用它的函数。</p>
+                </div>
+              </section>
             )}
           </div>
+
+          <div className="terminal-main-tools min-w-0">
+            <ToolPanel />
+          </div>
+
+          {chainId !== undefined && (
+            <div className="terminal-main-logs min-w-0">
+              <HistoryView chainId={chainId} />
+            </div>
+          )}
         </div>
       </main>
     </div>

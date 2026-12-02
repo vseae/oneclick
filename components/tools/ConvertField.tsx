@@ -46,31 +46,25 @@ export default function ConvertField({
     }
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("[COPIED] 已复制到剪贴板");
+      toast.success("已复制到剪贴板");
     } catch {
-      toast.error("[COPY_FAILED] 复制失败");
+      toast.error("复制失败");
     }
   };
 
   return (
-    <div
-      className={`border px-2.5 py-2 transition-colors ${
-        active
-          ? "border-[var(--terminal-blue)]/50 bg-[var(--terminal-blue)]/5"
-          : "border-[var(--terminal-separator)] bg-[var(--terminal-card)]"
-      }`}
-    >
-      <div className="mb-1 flex items-center justify-between gap-2">
+    <div>
+      <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className={`flex min-w-0 items-center gap-1.5 text-[10px] font-bold tracking-[0.08em] uppercase ${
+          className={`flex min-w-0 items-center gap-1.5 text-[12px] font-medium ${
             active ? "text-[var(--terminal-blue)]" : "text-[var(--terminal-text-secondary)]"
           }`}
         >
           <span className="truncate">{label}</span>
           {typeof exponent === "number" && (
             <span
-              className="shrink-0 font-normal normal-case tracking-normal opacity-70"
+              className="shrink-0 font-mono text-[11px] font-normal text-[var(--terminal-text-secondary)]"
               title={`10^${exponent}`}
             >
               10{toSuperscript(exponent)}
@@ -80,11 +74,11 @@ export default function ConvertField({
         <button
           type="button"
           onClick={() => void copyValue()}
-          className="shrink-0 border border-transparent p-0.5 text-[var(--terminal-text-secondary)] transition-colors hover:border-[var(--terminal-separator)] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+          className="side-icon shrink-0"
           aria-label={`复制 ${label}`}
           data-tooltip={`复制 ${label}`}
         >
-          <Copy size={11} aria-hidden="true" />
+          <Copy size={14} aria-hidden="true" />
         </button>
       </div>
 

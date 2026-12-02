@@ -46,9 +46,8 @@ export default function BaseConversionTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="BASE_CONVERTER"
+        title="进制转换"
         subtitle="二进制 / 八进制 / 十进制 / 十六进制四向联动"
-        chip="NUMBER BASE"
       />
 
       <div className="terminal-panel-body space-y-3">

@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Binary,
   Braces,
+  ChevronRight,
   Clock,
   Code,
   Coins,
@@ -16,6 +17,7 @@ import {
   Radio,
   Type,
 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ToolChromeContext } from "@/components/tools/tool-chrome";
 import UnitConverter from "@/components/UnitConverter";
 import TokenUnitConverter from "@/components/TokenUnitConverter";
@@ -129,8 +131,8 @@ const directTools = [
 ] as const;
 
 const toolGroups = [
-  { label: "CALCULATORS", hint: "换算与编码", tools: converters },
-  { label: "ABI & DATA", hint: "ABI 与链上数据", tools: directTools },
+  { label: "换算与转换", tools: converters },
+  { label: "ABI 与链上数据", tools: directTools },
 ] as const;
 
 const allTools = [...converters, ...directTools];
@@ -140,6 +142,7 @@ type ToolValue = (typeof allTools)[number]["value"];
 export default function ToolPanel() {
   const [activeTool, setActiveTool] = useState<ToolValue | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const activeRef = useRef<HTMLDivElement | null>(null);
   const pendingFocus = useRef<ToolValue | null>(null);
   const toolButtons = useRef<Partial<Record<ToolValue, HTMLButtonElement | null>>>({});
@@ -231,31 +234,26 @@ export default function ToolPanel() {
 
   return (
     <section id="toolkit" className="terminal-card scroll-mt-20" aria-label="工具面板">
-      <div className="terminal-panel-header flex items-start justify-between gap-3">
-        <div>
-          <h2 className="terminal-section-title">[TOOLKIT]</h2>
-          <p className="mt-1 text-[12px] text-[var(--terminal-text-secondary)]">
-            选择一个工具，在当前面板打开
-          </p>
-        </div>
-        <span className="terminal-chip">{allTools.length} TOOLS</span>
+      <div className="terminal-panel-header">
+        <h2 className="terminal-section-title">工具</h2>
       </div>
 
-      <div className="terminal-panel-body space-y-4">
+      <div className="divide-y divide-[var(--terminal-separator)]">
         {toolGroups.map((group) => (
-          <div key={group.label} className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
+          <Collapsible
+            key={group.label}
+            open={!closedGroups.includes(group.label)}
+            onOpenChange={(open) => setClosedGroups((current) => open ? current.filter((label) => label !== group.label) : [...current, group.label])}
+          >
+            <h3>
+              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[12px] font-semibold text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-text)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]">
+                <ChevronRight size={14} className="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
                 {group.label}
-              </h3>
-              <span className="text-[11px] text-[var(--terminal-text-secondary)]">{group.hint}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3 xl:grid-cols-2">
-              {group.tools.map((tool, index) => {
+              </CollapsibleTrigger>
+            </h3>
+            <CollapsibleContent className="grid gap-0.5 px-2 pb-2 sm:grid-cols-2 xl:grid-cols-1">
+              {group.tools.map((tool) => {
                 const Icon = tool.icon;
-                const isLastOdd =
-                  group.tools.length % 2 === 1 && index === group.tools.length - 1;
                 return (
                   <button
                     key={tool.value}
@@ -264,27 +262,23 @@ export default function ToolPanel() {
                     }}
                     type="button"
                     onClick={() => openTool(tool.value)}
-                    data-tooltip={tool.label}
-                    className={`group flex min-h-[46px] items-start gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-card)] p-2 text-left transition-colors hover:border-[var(--terminal-blue)]/50 hover:bg-[var(--terminal-hover)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] sm:min-h-[58px] ${
-                      isLastOdd ? "col-span-2 md:col-span-1 xl:col-span-2" : ""
-                    }`}
+                    className="group flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--terminal-hover)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] text-[var(--terminal-blue)]">
-                      <Icon size={13} aria-hidden="true" />
-                    </span>
+                    <Icon size={16} strokeWidth={1.75} className="shrink-0 text-[var(--terminal-text-secondary)] group-hover:text-[var(--terminal-blue)]" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] font-medium text-[var(--terminal-text)]">
+                      <span className="block text-[13px] leading-snug font-medium">
                         {tool.label}
                       </span>
-                      <span className="mt-0.5 hidden line-clamp-2 text-[11px] leading-snug text-[var(--terminal-text-secondary)] sm:block">
+                      <span className="block text-[11px] leading-snug text-[var(--terminal-text-secondary)]">
                         {tool.description}
                       </span>
                     </span>
+                    <ChevronRight size={14} className="shrink-0 text-[var(--terminal-text-secondary)] opacity-50 group-hover:opacity-100" aria-hidden="true" />
                   </button>
                 );
               })}
-            </div>
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
         ))}
       </div>
     </section>

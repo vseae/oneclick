@@ -78,9 +78,8 @@ export default function UnixEpochTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="UNIX_EPOCH"
+        title="时间戳 ↔ UTC"
         subtitle="Unix 时间戳与 UTC 日期双向互转"
-        chip="UTC"
       />
 
       <div className="terminal-panel-body space-y-3">

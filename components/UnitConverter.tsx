@@ -75,9 +75,8 @@ export default function UnitConverter() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="UNIT_CONVERTER"
+        title="ETH 单位换算"
         subtitle="Wei / GWei / Ether 双向换算，编辑任意一栏即可联动"
-        chip="ETH UNITS"
       />
 
       <div className="terminal-panel-body space-y-3">
@@ -120,7 +119,7 @@ export default function UnitConverter() {
             onClick={reset}
             className="terminal-btn terminal-btn-secondary shrink-0 px-2.5 py-1.5 text-[10px]"
           >
-            RESET
+            重置
           </button>
         </div>
       </div>

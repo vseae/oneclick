@@ -261,9 +261,8 @@ export default function EncoderTool() {
   return (
     <div className="terminal-card">
       <ToolHeader
-        title="ENCODER"
+        title="编码器"
         subtitle="由 ABI 编码函数调用与构造参数"
-        chip="ENCODE"
       />
 
       <div className="terminal-panel-body space-y-3">

@@ -29,9 +29,8 @@ export default function EventLogTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="EVENT_LOG_TOOL"
+        title="事件日志"
         subtitle="按交易回执或原始 Topic / DATA 解码事件日志"
-        chip={mode === "receipt" ? "RECEIPT" : "RAW_LOG"}
       />
 
       <div className="terminal-panel-body space-y-4">

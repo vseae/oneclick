@@ -11,9 +11,9 @@ import { ReactNode, useState } from "react";
 
 /** RainbowKit chrome follows the app's terminal palette instead of its default violet. */
 const rainbowKitTheme = lightTheme({
-  accentColor: "#2563eb",
+  accentColor: "#2857cd",
   accentColorForeground: "#ffffff",
-  borderRadius: "none",
+  borderRadius: "medium",
   fontStack: "system",
 });
 

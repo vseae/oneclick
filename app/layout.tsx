@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f5f7fb",
+  themeColor: "#f5f6f8",
 };
 
 export default function RootLayout({
@@ -22,8 +22,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="terminal-shell antialiased">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <body className="antialiased">
         <Providers>{children}</Providers>
         <ButtonTooltips />
       </body>

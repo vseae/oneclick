@@ -41,9 +41,8 @@ export default function Keccak256Tool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="KECCAK256_TOOL"
+        title="Keccak256"
         subtitle="计算 UTF-8 文本的 Keccak256 与 selector"
-        chip="HASHING"
       />
 
       <div className="terminal-panel-body space-y-4">

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, useMemo, useRef } from "react";
+import { memo, useId, useState, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { encodeFunctionData, formatUnits, isAddress, type AbiFunction, type Address, type Hex } from "viem";
 import { abiSelector, abiSignature, functionAbi, normalizeAbi, parameterType } from "@/lib/abi";
@@ -282,27 +282,27 @@ function MethodItem({
   });
 
   return (
-    <div className="overflow-hidden border border-[var(--terminal-separator)]">
+    <div className="overflow-hidden">
       <button
-        className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] focus-visible:outline-offset-[-2px]"
+        type="button"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-[var(--terminal-hover)] aria-expanded:bg-[var(--terminal-fill)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] sm:px-4"
         onClick={() => onFormStateChange({ expanded: !expanded })}
         aria-expanded={expanded}
         data-tooltip={`${expanded ? "收起" : "展开"} ${abiSignature(method)}`}
       >
-        <div className={`flex items-center gap-x-3 ${facet ? "min-w-0 flex-wrap gap-y-1 pr-2 text-left" : ""}`}>
-          <div className={`w-2 h-2 shrink-0 ${isWrite ? "bg-[var(--terminal-orange)]" : "bg-[var(--terminal-green)]"}`} aria-hidden="true" />
-          <span className="font-mono text-[13px] font-medium">{method.name}</span>
-          <code className="text-[11px] font-mono bg-[var(--terminal-fill)] px-1.5 py-0.5 border border-[var(--terminal-separator)] text-[var(--terminal-text-secondary)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-left">
+          <span className="max-w-full break-all font-mono text-[13px] font-medium">{method.name}</span>
+          <code className="rounded bg-[var(--terminal-fill-strong)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--terminal-text-secondary)]">
             {abiSelector(method)}
           </code>
           {method.inputs.length > 0 && (
-            <span className="text-[12px] text-[var(--terminal-text-secondary)]">
-              ({method.inputs.length} params)
+            <span className="text-[11px] text-[var(--terminal-text-secondary)]">
+              {method.inputs.length} 个参数
             </span>
           )}
           {payable && (
-            <span className="border border-[var(--terminal-orange)]/40 bg-[var(--terminal-orange)]/10 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.06em] text-[var(--terminal-orange)]">
-              PAYABLE
+            <span className="rounded bg-[var(--terminal-orange)]/10 px-1.5 py-0.5 text-[11px] font-medium text-[var(--terminal-orange)]">
+              可附带金额
             </span>
           )}
           {facet && (
@@ -318,8 +318,8 @@ function MethodItem({
         )}
       </button>
 
-      <animated.div style={contentSpring} className="overflow-hidden">
-        <div className="space-y-3 px-4 pb-4">
+      <animated.div style={contentSpring} className="overflow-hidden bg-[var(--terminal-fill)]" inert={!expanded}>
+        <div className="space-y-3 px-3 pt-2 pb-4 sm:px-4">
           {method.inputs.map((input, i) => (
             <AbiParamInput key={i} index={i} input={input} id={`${abiSelector(method)}-param-${i}`} value={params[i]} showError={showParamErrors} onChange={(value) => updateParam(i, value)} />
           ))}
@@ -861,28 +861,22 @@ export default memo(function ContractInteractView({
   };
 
   const currentMethods = filterMethods(activeTab === "read" ? readMethods : writeMethods);
-  const reducedMotion = useReducedMotion();
-  const fadeIn = useSpring({ from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "translateY(0)" }, config: { tension: 280, friction: 24 }, immediate: reducedMotion });
+  const methodsId = useId();
+  const showWalletHint = !isConnected && methods.length > 0;
+  const showPayableHint = activeTab === "write" && payableWriteCount > 0;
 
   return (
-    <animated.div style={fadeIn} className="terminal-card bg-[var(--terminal-card)]">
-      <div className="p-5 border-b border-[var(--terminal-separator)]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-center shrink-0" aria-hidden="true">
-              <span className="text-sm font-semibold text-[var(--terminal-blue)]">
-                {contract.name.charAt(0).toUpperCase()}
-              </span>
+    <div className="terminal-card">
+      <div className="terminal-panel-header">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="min-w-0 truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl" title={contract.name}>{contract.name}</h2>
+              {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">钻石代理</span>}
             </div>
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="min-w-0 truncate text-[16px] font-semibold tracking-[0.06em]">[{contract.name}]</h2>
-                {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">钻石代理</span>}
-              </div>
-              <div className="flex items-center gap-1">
-                <p className="truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
-                <ContractAddressActions address={contract.address} chainId={contract.chainId} />
-              </div>
+            <div className="flex items-center gap-1">
+              <p className="truncate font-mono text-[12px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
+              <ContractAddressActions address={contract.address} chainId={contract.chainId} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -898,17 +892,18 @@ export default memo(function ContractInteractView({
             {onClose && (
               <button
                 onClick={onClose}
-                className="w-8 h-8 border border-transparent hover:bg-[var(--terminal-red)]/10 hover:border-[var(--terminal-separator)] flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+                type="button"
+                className="side-icon shrink-0"
                 aria-label={`关闭 ${contract.name}`}
               >
-                <X size={16} className="text-[var(--terminal-red)]" />
+                <X size={16} aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
       </div>
 
-      <div className="p-5">
+      <div className="p-3 sm:p-4">
         {!iface ? (
           <div className="border border-[var(--terminal-red)]/30 bg-[var(--terminal-red)]/5 p-4" role="alert">
             <div className="mb-2 flex items-center gap-2 text-[var(--terminal-red)]">
@@ -924,60 +919,77 @@ export default memo(function ContractInteractView({
           </div>
         ) : (
           <>
-            {!isConnected && methods.length > 0 && (
-              <p className="mb-3 text-[12px] text-[var(--terminal-text-secondary)]">连接钱包后可执行链上查询和交易。</p>
-            )}
-            <div className="mb-4 inline-flex gap-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-1" role="tablist" aria-label="方法类型">
-              <button
-                id="methods-tab-read"
-                role="tab"
-                aria-selected={activeTab === "read"}
-                aria-controls="methods-panel"
-                className={`px-3 py-1.5 text-[12px] font-medium tracking-[0.01em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] ${
-                  activeTab === "read" ? "bg-[var(--terminal-card)] border-[var(--terminal-blue)] text-[var(--terminal-blue)]" : "border-transparent text-[var(--terminal-text-secondary)]"
-                }`}
-                onClick={() => updatePanelState({ activeTab: "read" })}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div
+                className="terminal-segment shrink-0"
+                role="tablist"
+                aria-label="函数类型"
+                onKeyDown={(event) => {
+                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                  event.preventDefault();
+                  const next = event.key === "Home" ? "read" : event.key === "End" ? "write" : activeTab === "read" ? "write" : "read";
+                  updatePanelState({ activeTab: next });
+                  document.getElementById(`${methodsId}-${next}`)?.focus();
+                }}
               >
-                [READ] ({readMethods.length})
-              </button>
-              <button
-                id="methods-tab-write"
-                role="tab"
-                aria-selected={activeTab === "write"}
-                aria-controls="methods-panel"
-                className={`px-3 py-1.5 text-[12px] font-medium tracking-[0.01em] border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] ${
-                  activeTab === "write" ? "bg-[var(--terminal-card)] border-[var(--terminal-blue)] text-[var(--terminal-blue)]" : "border-transparent text-[var(--terminal-text-secondary)]"
-                }`}
-                onClick={() => updatePanelState({ activeTab: "write" })}
-              >
-                [WRITE] ({writeMethods.length}
-                {payableWriteCount > 0 ? ` · ${payableWriteCount} payable` : ""})
-              </button>
-            </div>
+                <button
+                  id={`${methodsId}-read`}
+                  type="button"
+                  role="tab"
+                  tabIndex={activeTab === "read" ? 0 : -1}
+                  aria-selected={activeTab === "read"}
+                  aria-controls={`${methodsId}-panel`}
+                  data-active={activeTab === "read"}
+                  className="terminal-segment-item whitespace-nowrap"
+                  onClick={() => updatePanelState({ activeTab: "read" })}
+                >
+                  读取 <span className="ml-0.5 tabular-nums">{readMethods.length}</span>
+                </button>
+                <button
+                  id={`${methodsId}-write`}
+                  type="button"
+                  role="tab"
+                  tabIndex={activeTab === "write" ? 0 : -1}
+                  aria-selected={activeTab === "write"}
+                  aria-controls={`${methodsId}-panel`}
+                  data-active={activeTab === "write"}
+                  className="terminal-segment-item whitespace-nowrap"
+                  onClick={() => updatePanelState({ activeTab: "write" })}
+                >
+                  写入 <span className="ml-0.5 tabular-nums">{writeMethods.length}</span>
+                </button>
+              </div>
 
-            <div className="relative mb-4">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
-              <input
-                type="text"
-                value={methodSearch}
-                onChange={(event) => updatePanelState({ methodSearch: event.target.value })}
-                className="terminal-input terminal-input-search font-mono text-[13px]"
-                placeholder="按函数名或签名搜索，例如 balanceOf 或 balanceOf(address)"
-                aria-label="搜索合约函数"
-                autoComplete="off"
-                spellCheck={false}
-              />
+              <div className="relative min-w-44 flex-1 sm:max-w-md">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={methodSearch}
+                  onChange={(event) => updatePanelState({ methodSearch: event.target.value })}
+                  className="terminal-input terminal-input-search h-9 !py-0"
+                  placeholder="搜索函数名或签名"
+                  aria-label="搜索合约函数"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
             </div>
+            {(showWalletHint || showPayableHint) && (
+              <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[var(--terminal-text-secondary)]">
+                {showWalletHint && <p>连接钱包后可执行链上查询和交易。</p>}
+                {showPayableHint && <p>{payableWriteCount} 个函数可附带原生币金额</p>}
+              </div>
+            )}
 
             <div
-              id="methods-panel"
+              id={`${methodsId}-panel`}
               role="tabpanel"
-              aria-labelledby={activeTab === "read" ? "methods-tab-read" : "methods-tab-write"}
-              className="terminal-scroll max-h-[500px] space-y-2 overflow-y-auto"
+              aria-labelledby={`${methodsId}-${activeTab}`}
+              className="terminal-scroll divide-y divide-[var(--terminal-separator)] overflow-y-auto border-y border-[var(--terminal-separator)] md:max-h-[500px]"
             >
               {currentMethods.length === 0 ? (
                 <p className="text-center py-12 text-[14px] text-[var(--terminal-text-secondary)]">
-                  无{activeTab === "read" ? "读" : "写"}方法
+                  {methodSearch.trim() ? "没有匹配的函数" : `暂无${activeTab === "read" ? "读取" : "写入"}函数`}
                 </p>
               ) : (
                 currentMethods.map(method => {
@@ -1024,6 +1036,6 @@ export default memo(function ContractInteractView({
           </>
         )}
       </div>
-    </animated.div>
+    </div>
   );
 });
