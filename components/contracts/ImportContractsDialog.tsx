@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { toast } from "sonner";
+import ContractDirectorySelect from "@/components/contracts/ContractDirectorySelect";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,8 @@ function summarizeErrors(messages: string[]): string | undefined {
 export default function ImportContractsDialog({ chainId, onClose, onImported }: ImportContractsDialogProps) {
   const [importing, setImporting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [directory, setDirectory] = useState<{ chainId: number; id?: number | null }>();
+  const directoryId = directory?.chainId === chainId ? directory.id : undefined;
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const importFiles = async (files: File[]) => {
@@ -35,7 +38,7 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
 
     setImporting(true);
     try {
-      const parsed = await parseContractImportSources(files, { defaultChainId: chainId });
+      const parsed = await parseContractImportSources(files, { defaultChainId: chainId, directoryId });
       if (!parsed.contracts.length) {
         throw new Error(parsed.errors[0] ?? "未找到可导入的合约");
       }
@@ -105,7 +108,7 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !importing) onClose(); }}>
-      <DialogContent className="gap-0 bg-white p-0 sm:max-w-md">
+      <DialogContent className="max-h-[88vh] gap-0 overflow-y-auto bg-white p-0 sm:max-w-md">
         <DialogHeader className="border-b border-[var(--terminal-separator)] p-4 pr-12">
           <DialogTitle className="text-[14px] font-medium">导入 JSON</DialogTitle>
           <DialogDescription className="text-[11px]">
@@ -114,6 +117,15 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
         </DialogHeader>
 
         <div className="p-4">
+          <div className="mb-3">
+            <ContractDirectorySelect
+              chainId={chainId}
+              directoryId={directoryId}
+              onChange={(id) => setDirectory({ chainId, id })}
+              disabled={importing}
+              batch
+            />
+          </div>
           <input
             ref={inputRef}
             type="file"

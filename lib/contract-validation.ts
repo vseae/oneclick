@@ -43,6 +43,10 @@ export const contractInputSchema = z.object({
 
 export const contractUpdateSchema = contractInputSchema.partial();
 
+const contractUpsertSchema = contractInputSchema.extend({
+  directoryId: z.number({ error: "请选择有效目录" }).int("请选择有效目录").positive("请选择有效目录").nullable().optional(),
+});
+
 const contractSelectionSchema = z.object({
   ids: z.array(z.number().int().positive()).min(1, "请至少选择一个合约")
     .transform((ids) => [...new Set(ids)]),
@@ -55,7 +59,7 @@ export function assertContractSelection(value: unknown) {
   return result.data;
 }
 
-export type ContractInput = z.infer<typeof contractInputSchema>;
+export type ContractInput = z.infer<typeof contractUpsertSchema>;
 export type ContractUpdateInput = z.infer<typeof contractUpdateSchema>;
 
 function firstIssue(error: z.ZodError): string {
@@ -64,7 +68,7 @@ function firstIssue(error: z.ZodError): string {
 
 /** Throws a human-readable Error; used by the SQLite store so every API route is covered. */
 export function assertContractInput(value: unknown): ContractInput {
-  const result = contractInputSchema.safeParse(value);
+  const result = contractUpsertSchema.safeParse(value);
   if (!result.success) {
     throw new Error(firstIssue(result.error));
   }

@@ -12,6 +12,7 @@ import { parseContractImportPayload } from "@/lib/contract-import";
 import { listContractAbiChains, lookupContractAbi, upsertContract, upsertContractsBatch } from "@/lib/local-store";
 import { contractAddressSchema, contractNameSchema, parseAbiText } from "@/lib/contract-validation";
 import type { ContractAbiLookupTarget } from "@/lib/types";
+import ContractDirectorySelect from "@/components/contracts/ContractDirectorySelect";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const formSchema = z.object({
@@ -51,6 +52,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
   const [useCustomChain, setUseCustomChain] = useState(false);
   const [batchMode, setBatchMode] = useState(false);
   const [batchJson, setBatchJson] = useState("");
+  const [directory, setDirectory] = useState<{ chainId?: number; id?: number | null }>();
   const [manualAbi, setManualAbi] = useState<string | null>(null);
   const [abiError, setAbiError] = useState<{ value: string; message: string } | null>(null);
   const [abiChoice, setAbiChoice] = useState<{ lookupKey: string; kind: "contract" | "implementation" } | null>(null);
@@ -71,6 +73,8 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
   const [chainInput, addressInput] = useWatch({ control: form.control, name: ["chainId", "address"] });
   const addressField = form.register("address");
   const lookupChainId = parseChainId(chainInput || defaultChainId) ?? 0;
+  const directoryChainId = batchMode ? defaultChainId : lookupChainId || undefined;
+  const directoryId = directory?.chainId === directoryChainId ? directory?.id : undefined;
   const parsedAddress = contractAddressSchema.safeParse(addressInput);
   const lookupAddress = parsedAddress.success ? parsedAddress.data.toLowerCase() : "";
   const addressError = form.formState.errors.address?.message;
@@ -133,11 +137,13 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
     }
     setLoading(true);
     try {
+      const chainId = resolveChainId(values.chainId);
       const { updated } = await upsertContract({
         name: values.name,
         address: values.address,
-        chainId: resolveChainId(values.chainId),
+        chainId,
         abi,
+        directoryId: directory?.chainId === chainId ? directory.id : undefined,
       });
       await onSuccess();
       toast.success(updated ? "合约已更新" : "合约添加成功");
@@ -160,6 +166,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
       const contracts = parseContractImportPayload(parseJsonText(batchJson), {
         defaultChainId: resolveChainId(),
         sourceName: "batch-json",
+        directoryId,
       });
 
       const results = await upsertContractsBatch(contracts);
@@ -176,7 +183,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
       }
 
       toast.success(`成功添加 ${success}/${contracts.length} 个合约`, failures.length
-        ? { description: `${failures.length} 个失败，请检查地址、ABI 和网络` }
+        ? { description: `${failures.length} 个失败：${failures[0].error ?? "添加失败"}` }
         : undefined);
       setOpen(false);
       setBatchJson("");
@@ -187,12 +194,22 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
     }
   };
 
+  const directoryField = (
+    <ContractDirectorySelect
+      chainId={directoryChainId}
+      directoryId={directoryId}
+      onChange={(id) => setDirectory({ chainId: directoryChainId, id })}
+      disabled={loading}
+      batch={batchMode}
+    />
+  );
+
   return (
     <div>
       <button
         type="button"
         className={`terminal-btn terminal-btn-primary ${compact ? "terminal-btn-compact" : ""}`}
-        onClick={() => setOpen(true)}
+        onClick={() => { setDirectory(undefined); setOpen(true); }}
         aria-label={compact ? "添加合约" : undefined}
         title={compact ? "添加合约" : undefined}
       >
@@ -232,6 +249,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
 
           {batchMode ? (
             <div className="space-y-4 p-5">
+              {directoryField}
               <div>
                 <label htmlFor="batch-json" className="mb-1.5 block text-[13px] font-medium text-[var(--terminal-text-secondary)]">
                   批量合约 JSON
@@ -336,6 +354,8 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
                   <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{form.formState.errors.name.message}</p>
                 )}
               </div>
+
+              {directoryField}
 
               <div>
                 <label htmlFor="contract-abi" className="mb-1.5 block text-[13px] font-medium text-[var(--terminal-text-secondary)]">

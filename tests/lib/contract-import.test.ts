@@ -104,4 +104,22 @@ describe("contract import parser", () => {
       )
     ).toThrow("ABI 必须是合法的 JSON ABI 数组");
   });
+
+  it("applies the selected directory only to contracts in the import network", async () => {
+    const mod = await import("../../lib/contract-import");
+    const payload = [
+      { name: "TokenA", address: "0x2222222222222222222222222222222222222222", abi: [] },
+      { name: "TokenB", address: "0x3333333333333333333333333333333333333333", chainId: 56, abi: [] },
+    ];
+    const options = { defaultChainId: 1, directoryId: 8 };
+
+    const contracts = mod.parseContractImportPayload(payload, options);
+    expect(contracts[0]).toMatchObject({ chainId: 1, directoryId: 8 });
+    expect(contracts[1]).not.toHaveProperty("directoryId");
+
+    const files = [{ name: "Batch.json", text: async () => JSON.stringify(payload) }];
+    const result = await mod.parseContractImportSources(files, { ...options, directoryId: null });
+    expect(result.contracts[0]).toMatchObject({ chainId: 1, directoryId: null });
+    expect(result.contracts[1]).not.toHaveProperty("directoryId");
+  });
 });

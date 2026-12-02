@@ -5,6 +5,7 @@ import { contractAbiSchema, contractAddressSchema } from "@/lib/contract-validat
 interface ParseContractImportOptions {
   defaultChainId: number;
   sourceName?: string;
+  directoryId?: number | null;
 }
 
 interface ContractImportSource {
@@ -80,12 +81,16 @@ function normalizeItem(
     throw new Error(address.error.issues[0]?.message ?? "无效的合约地址");
   }
 
-  return {
+  const contract: UpsertContractInput = {
     name: getName(item, options.sourceName),
     address: address.data,
     chainId: parseChainId(item.chainId, options.defaultChainId),
     abi: parseAbi(item.abi),
   };
+  if (contract.chainId === options.defaultChainId && options.directoryId !== undefined) {
+    contract.directoryId = options.directoryId;
+  }
+  return contract;
 }
 
 export function parseContractImportPayload(

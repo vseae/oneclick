@@ -450,34 +450,35 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     })();
   };
 
-  const upsertContract = (rawInput: UpsertContractInput): { id: number; updated: boolean } => {
+  const upsertContract = db.transaction((rawInput: UpsertContractInput): { id: number; updated: boolean } => {
     const input = assertContractInput(rawInput);
+    if (typeof input.directoryId === "number" && getDirectoryById(input.directoryId).chainId !== input.chainId) {
+      throw new Error("不能保存到其他网络的目录");
+    }
     const normalizedAddress = normalizeAddress(input.address);
     const addressChainKey = buildAddressChainKey(input.chainId, normalizedAddress);
     const existing = db
       .prepare("SELECT * FROM contracts WHERE addressChainKey = ?")
       .get(addressChainKey) as ContractRow | undefined;
+    const directoryId = input.directoryId === undefined ? existing?.directoryId ?? null : input.directoryId;
 
     if (existing) {
-      const updateExisting = db.transaction(() => {
-        db.prepare(
-          `UPDATE contracts
-           SET name = ?, address = ?, chainId = ?, abi = ?, addressChainKey = ?
-           WHERE id = ?`
-        ).run(input.name, normalizedAddress, input.chainId, serializeJson(input.abi), addressChainKey, existing.id);
-        syncHistoryContractFields(db, existing.id, input.name, normalizedAddress);
-      });
-      updateExisting();
+      db.prepare(
+        `UPDATE contracts
+         SET name = ?, address = ?, chainId = ?, abi = ?, addressChainKey = ?, directoryId = ?
+         WHERE id = ?`
+      ).run(input.name, normalizedAddress, input.chainId, serializeJson(input.abi), addressChainKey, directoryId, existing.id);
+      syncHistoryContractFields(db, existing.id, input.name, normalizedAddress);
       return { id: existing.id, updated: true };
     }
 
     const result = db.prepare(
-      `INSERT INTO contracts (name, address, chainId, abi, createdAt, addressChainKey)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(input.name, normalizedAddress, input.chainId, serializeJson(input.abi), new Date().toISOString(), addressChainKey);
+      `INSERT INTO contracts (name, address, chainId, abi, createdAt, addressChainKey, directoryId)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(input.name, normalizedAddress, input.chainId, serializeJson(input.abi), new Date().toISOString(), addressChainKey, directoryId);
 
     return { id: Number(result.lastInsertRowid), updated: false };
-  };
+  }).immediate;
 
   const upsertContractsBatch = (contracts: UpsertContractInput[]) => {
     return contracts.map((contract) => {

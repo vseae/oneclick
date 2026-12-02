@@ -415,6 +415,41 @@ describe("sqlite-store contract directories", () => {
     expect(store.listCatalogChainIds()).toEqual([123456, 1]);
   });
 
+  it("assigns the selected directory on create and reimport, including explicit ungrouping", () => {
+    const store = createTempStore();
+    const first = store.createDirectory({ name: "Tokens", chainId: 1 });
+    const second = store.createDirectory({ name: "Vaults", chainId: 1 });
+    const input = { name: "TokenA", address: TOKEN_A, chainId: 1, abi: [] };
+
+    const { id } = store.upsertContract({ ...input, directoryId: first.id });
+    expect(store.getContractById(id)?.directoryId).toBe(first.id);
+    expect(store.upsertContract({ ...input, directoryId: second.id })).toEqual({ id, updated: true });
+    expect(store.getContractById(id)?.directoryId).toBe(second.id);
+    store.upsertContract(input);
+    expect(store.getContractById(id)?.directoryId).toBe(second.id);
+    store.upsertContract({ ...input, directoryId: null });
+    expect(store.getContractById(id)?.directoryId).toBeNull();
+  });
+
+  it("rejects invalid import destinations and keeps valid batch entries", () => {
+    const store = createTempStore();
+    const directory = store.createDirectory({ name: "Tokens", chainId: 1 });
+    const foreign = store.createDirectory({ name: "Tokens", chainId: 56 });
+    const input = { name: "TokenA", address: TOKEN_A, chainId: 1, abi: [] };
+    const { id } = store.upsertContract(input);
+
+    const results = store.upsertContractsBatch([
+      { ...input, name: "Rejected", directoryId: foreign.id },
+      { ...input, name: "TokenB", address: TOKEN_B, directoryId: directory.id },
+    ]);
+    expect(results[0]).toMatchObject({ success: false, error: expect.stringContaining("其他网络") });
+    expect(results[1]).toMatchObject({ success: true });
+    expect(store.getContractById(results[1].id!)?.directoryId).toBe(directory.id);
+    expect(() => store.upsertContract({ ...input, directoryId: -1 })).toThrow("目录");
+    expect(() => store.upsertContract({ ...input, directoryId: 999 })).toThrow("目录不存在");
+    expect(store.getContractById(id)).toMatchObject({ name: input.name, directoryId: null });
+  });
+
   it("persists directories, validates names and isolates them by network", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "contract-directories-"));
     tempDirs.push(dir);

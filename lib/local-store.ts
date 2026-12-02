@@ -36,6 +36,7 @@ export interface UpsertContractInput {
   address: string;
   chainId: number;
   abi: Abi;
+  directoryId?: number | null;
 }
 
 export interface UpdateContractInput {
