@@ -21,6 +21,7 @@ export function SummaryRow({ label, value }: { label: string; value: string }) {
       <button
         type="button"
         onClick={() => copyToClipboard(value)}
+        data-tooltip={`复制${label}`}
         className="text-[13px] font-mono text-[var(--terminal-text)] break-all text-right hover:text-[var(--terminal-blue)] transition-colors cursor-pointer"
       >
         {value}

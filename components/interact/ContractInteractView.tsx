@@ -281,6 +281,7 @@ function MethodItem({
         className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] focus-visible:outline-offset-[-2px]"
         onClick={() => onFormStateChange({ expanded: !expanded })}
         aria-expanded={expanded}
+        data-tooltip={`${expanded ? "收起" : "展开"} ${abiSignature(method)}`}
       >
         <div className="flex items-center gap-3">
           <div className={`w-2 h-2 ${isWrite ? "bg-[var(--terminal-orange)]" : "bg-[var(--terminal-green)]"}`} aria-hidden="true" />
@@ -499,7 +500,7 @@ function MethodItem({
                     onClick={() => void copyResult()}
                     className="p-1 border border-transparent hover:bg-[var(--terminal-hover)] hover:border-[var(--terminal-separator)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
                     aria-label={convertedResult !== null ? "复制转换后的值" : "复制原始值"}
-                    title={convertedResult !== null ? "复制转换后的值" : "复制原始值"}
+                    data-tooltip={convertedResult !== null ? "复制转换后的值" : "复制原始值"}
                   >
                     <Copy size={12} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
                   </button>
@@ -851,7 +852,7 @@ export default memo(function ContractInteractView({
               href="#system-logs"
               className="terminal-btn terminal-btn-secondary h-8 px-2 text-[11px]"
               aria-label="查看系统日志"
-              title="查看系统日志"
+              data-tooltip="查看系统日志"
             >
               <ScrollText size={13} aria-hidden="true" />
               <span className="hidden sm:inline">日志</span>

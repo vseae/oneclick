@@ -25,12 +25,12 @@ export default function ContractAddressActions({ address, chainId }: { address: 
           rel="noopener noreferrer"
           className="side-icon"
           aria-label="前往区块浏览器"
-          title="前往区块浏览器"
+          data-tooltip="前往区块浏览器"
         >
           <ExternalLink size={13} aria-hidden="true" />
         </a>
       )}
-      <button type="button" onClick={copyAddress} className="side-icon" aria-label="复制合约地址" title="复制合约地址">
+      <button type="button" onClick={copyAddress} className="side-icon" aria-label="复制合约地址" data-tooltip="复制合约地址">
         <Copy size={13} aria-hidden="true" />
       </button>
     </div>

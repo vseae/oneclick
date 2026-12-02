@@ -23,7 +23,7 @@ export default function TransactionHash({ hash, chainId, abbreviated = false }: 
 
   return (
     <Dialog>
-      <DialogTrigger className="max-w-full cursor-pointer break-all text-left font-mono text-[var(--terminal-blue)] underline decoration-[var(--terminal-blue)]/40 underline-offset-2 hover:decoration-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" title="选择区块浏览器查看交易">
+      <DialogTrigger className="max-w-full cursor-pointer break-all text-left font-mono text-[var(--terminal-blue)] underline decoration-[var(--terminal-blue)]/40 underline-offset-2 hover:decoration-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" data-tooltip="选择区块浏览器查看交易">
         {abbreviated ? `${hash.slice(0, 10)}…${hash.slice(-8)}` : hash}
       </DialogTrigger>
       <DialogContent className="bg-[var(--terminal-card)] sm:max-w-md">
@@ -31,7 +31,7 @@ export default function TransactionHash({ hash, chainId, abbreviated = false }: 
         <DialogDescription>选择区块浏览器，在新标签页查看 Chain {chainId} 上的交易。</DialogDescription>
         <div className="flex items-start gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3">
           <span className="min-w-0 flex-1 break-all font-mono text-[12px] text-[var(--terminal-text)]">{hash}</span>
-          <button type="button" onClick={() => void copyHash()} className="cursor-pointer p-1 text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" aria-label="复制交易哈希" title="复制交易哈希">
+          <button type="button" onClick={() => void copyHash()} className="cursor-pointer p-1 text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" aria-label="复制交易哈希" data-tooltip="复制交易哈希">
             <Copy size={14} aria-hidden="true" />
           </button>
         </div>

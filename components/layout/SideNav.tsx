@@ -609,7 +609,7 @@ export default function SideNav({
           <div className="flex items-center gap-0.5">
             <button
               type="button"
-              title="新建目录"
+              data-tooltip="新建目录"
               aria-label="新建目录"
               onClick={() => { if (currentChainId) setDirectoryDialog({ kind: "create", chainId: currentChainId }); }}
               disabled={!currentChainId}
@@ -619,7 +619,7 @@ export default function SideNav({
             </button>
             <button
               type="button"
-              title="导出全部本地数据"
+              data-tooltip="导出全部本地数据"
               aria-label="导出全部本地数据"
               onClick={() => void exportData()}
               className="side-icon"
@@ -628,7 +628,7 @@ export default function SideNav({
             </button>
             <button
               type="button"
-              title="导入 JSON"
+              data-tooltip="导入 JSON"
               aria-label="导入 JSON"
               onClick={() => setImportOpen(true)}
               disabled={!currentChainId}
@@ -638,6 +638,7 @@ export default function SideNav({
             </button>
             <button
               type="button"
+              data-tooltip="拉取所有合约的 ABI"
               aria-label="拉取所有合约的 ABI"
               aria-busy={fetchingAllAbis}
               onClick={() => void fetchAllContractAbis()}
@@ -649,7 +650,7 @@ export default function SideNav({
             <ContractForm compact defaultChainId={currentChainId} onSuccess={onCatalogChanged} />
             <button
               type="button"
-              title="排序"
+              data-tooltip="排序"
               aria-label="合约排序"
               aria-haspopup="menu"
               aria-expanded={menu?.kind === "sort"}
@@ -689,7 +690,7 @@ export default function SideNav({
               <p className="text-[11px] text-[var(--terminal-blue)]" aria-live="polite">
                 已选 {selectedContracts.length} 个合约{hiddenSelectedCount > 0 ? `（搜索结果外 ${hiddenSelectedCount} 个）` : ""}
               </p>
-              <button type="button" className="side-icon shrink-0" aria-label="退出选择" title="退出选择 (Esc)" onClick={() => clearSelection(true)} disabled={selectionBusy}>
+              <button type="button" className="side-icon shrink-0" aria-label="退出选择" data-tooltip="退出选择 (Esc)" onClick={() => clearSelection(true)} disabled={selectionBusy}>
                 <X size={13} aria-hidden="true" />
               </button>
             </div>
@@ -797,6 +798,7 @@ export default function SideNav({
                   type="button"
                   onClick={(event) => clickContract(contract, event)}
                   aria-pressed={selectionMode ? isSelected : undefined}
+                  data-tooltip={selectionMode ? `${isSelected ? "取消选中" : "选中"} ${contract.name}` : `打开 ${contract.name} 交互面板`}
                   disabled={selectionBusy}
                   onContextMenu={(event) => {
                     event.preventDefault();
@@ -836,7 +838,7 @@ export default function SideNav({
                     aria-label={`管理合约 ${contract.name}`}
                     aria-haspopup="menu"
                     aria-expanded={isMenuOpen}
-                    title="合约操作"
+                    data-tooltip="合约操作"
                   >
                     <MoreVertical size={14} aria-hidden="true" />
                   </button>

@@ -255,7 +255,7 @@ export default function ToolPanel() {
                     }}
                     type="button"
                     onClick={() => openTool(tool.value)}
-                    title={`${tool.label} — ${tool.description}`}
+                    data-tooltip={tool.label}
                     className={`group flex min-h-[46px] items-start gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-card)] p-2 text-left transition-colors hover:border-[var(--terminal-blue)]/50 hover:bg-[var(--terminal-hover)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] sm:min-h-[58px] ${
                       isLastOdd ? "col-span-2 md:col-span-1 xl:col-span-2" : ""
                     }`}

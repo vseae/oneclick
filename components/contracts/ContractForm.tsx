@@ -211,7 +211,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
         className={`terminal-btn terminal-btn-primary ${compact ? "terminal-btn-compact" : ""}`}
         onClick={() => { setDirectory(undefined); setOpen(true); }}
         aria-label={compact ? "添加合约" : undefined}
-        title={compact ? "添加合约" : undefined}
+        data-tooltip={compact ? "添加合约" : undefined}
       >
         <Plus size={16} aria-hidden="true" />
         {!compact && <span>ADD_CONTRACT</span>}

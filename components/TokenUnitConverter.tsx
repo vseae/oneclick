@@ -124,7 +124,7 @@ export default function TokenUnitConverter() {
                   className={`terminal-btn px-2 py-1 text-[10px] ${
                     isActive ? "terminal-btn-primary" : "terminal-btn-secondary"
                   }`}
-                  title={`${preset.decimals} decimals`}
+                  data-tooltip={`${preset.label}（${preset.decimals} decimals）`}
                 >
                   {preset.label}
                   <span className="opacity-70">{preset.decimals}</span>

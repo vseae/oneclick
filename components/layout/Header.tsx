@@ -26,7 +26,7 @@ export default function Header() {
               href="#toolkit"
               className="terminal-btn terminal-btn-secondary terminal-btn-icon h-9 w-9"
               aria-label="跳到工具箱"
-              title="工具箱"
+              data-tooltip="工具箱"
             >
               <Wrench size={15} aria-hidden="true" />
             </a>

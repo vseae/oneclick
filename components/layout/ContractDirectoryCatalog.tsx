@@ -122,16 +122,19 @@ export default function ContractDirectoryCatalog({ contracts, directories, chain
               aria-label={`目录 ${directory.name}`}
             >
               <div className="group flex items-center gap-0.5">
-                <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-2 text-left text-[12px] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]">
+                <CollapsibleTrigger
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-2 text-left text-[12px] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+                  data-tooltip={`${open ? "折叠" : "展开"}目录 ${directory.name}`}
+                >
                   <ChevronRight size={12} className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden="true" />
                   {open ? <FolderOpen size={14} className="shrink-0 text-[var(--terminal-blue)]" aria-hidden="true" /> : <Folder size={14} className="shrink-0 text-[var(--terminal-blue)]" aria-hidden="true" />}
                   <span className="truncate font-medium">{directory.name}</span>
                   <span className="ml-auto text-[10px] text-[var(--terminal-text-secondary)]">{items.length}</span>
                 </CollapsibleTrigger>
-                <button type="button" className="side-icon shrink-0 opacity-60 hover:opacity-100" aria-label={`修改目录名称 ${directory.name}`} title="修改目录名称" onClick={() => onRename(directory)}>
+                <button type="button" className="side-icon shrink-0 opacity-60 hover:opacity-100" aria-label={`修改目录名称 ${directory.name}`} data-tooltip="修改目录名称" onClick={() => onRename(directory)}>
                   <Pencil size={12} aria-hidden="true" />
                 </button>
-                <button type="button" className="side-icon shrink-0 opacity-60 hover:opacity-100" aria-label={`删除目录 ${directory.name}`} title="删除目录" onClick={() => onDelete(directory)}>
+                <button type="button" className="side-icon shrink-0 opacity-60 hover:opacity-100" aria-label={`删除目录 ${directory.name}`} data-tooltip="删除目录" onClick={() => onDelete(directory)}>
                   <Trash2 size={12} aria-hidden="true" />
                 </button>
               </div>

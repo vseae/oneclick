@@ -387,6 +387,22 @@ body {
   flex: 0 0 auto;
 }
 
+.button-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--terminal-text);
+  color: var(--terminal-on-primary-fixed);
+  box-shadow: var(--terminal-glow-sm);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 .menu-item {
   display: flex;
   width: 100%;

@@ -552,7 +552,7 @@ export default function EncoderTool() {
                       </span>
                       <button
                         type="button"
-                        title="点击复制该分块"
+                        data-tooltip="点击复制该分块"
                         onClick={() => copyToClipboard(chunk)}
                         className="min-w-0 cursor-pointer break-all text-left font-mono text-[12px] text-[var(--terminal-text)] transition-colors hover:text-[var(--terminal-blue)]"
                       >

@@ -86,6 +86,7 @@ function LogItem({ log }: { log: ParsedLog }) {
         className="w-full px-4 py-3 flex items-center justify-between hover:bg-[var(--terminal-hover)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] focus-visible:outline-offset-[-2px]"
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
+        data-tooltip={`${expanded ? "收起" : "展开"} ${log.name} 事件`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <span className="text-[12px] font-mono text-[var(--terminal-text-secondary)] shrink-0 tabular-nums">
@@ -149,6 +150,7 @@ function LogItem({ log }: { log: ParsedLog }) {
                       <button
                         type="button"
                         onClick={() => copyToClipboard(param.value)}
+                        data-tooltip="复制参数值"
                         className="text-left break-all hover:text-[var(--terminal-blue)] transition-colors cursor-pointer"
                       >
                         {param.value}

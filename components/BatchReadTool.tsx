@@ -712,7 +712,7 @@ export default function BatchReadTool() {
                         onClick={() => copyResultValue(result.value, decimals)}
                         className="shrink-0 border border-transparent p-0.5 text-[var(--terminal-text-secondary)] transition-colors hover:border-[var(--terminal-separator)] hover:bg-[var(--terminal-fill)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
                         aria-label={`复制 ${result.label} 的读取结果`}
-                        title={
+                        data-tooltip={
                           formatValueForDecimals(result.value ?? "", decimals) !== null
                             ? "复制转换值"
                             : "复制原始结果"

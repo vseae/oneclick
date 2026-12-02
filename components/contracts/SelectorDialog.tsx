@@ -90,7 +90,7 @@ export default function SelectorDialog({ contract, onClose }: SelectorDialogProp
                   onClick={() => void copy(item)}
                   className="side-icon"
                   aria-label={`复制 ${item.signature} 的 selector`}
-                  title="复制 selector"
+                  data-tooltip="复制 selector"
                 >
                   {copied === item.selector ? <Check size={13} /> : <Copy size={13} />}
                 </button>

@@ -35,7 +35,7 @@ export default function ResultRow({ label, value }: ResultRowProps) {
         onClick={() => void copyValue()}
         className="shrink-0 border border-transparent p-0.5 text-[var(--terminal-text-secondary)] transition-colors hover:border-[var(--terminal-separator)] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
         aria-label={`复制 ${label}`}
-        title={`复制 ${label}`}
+        data-tooltip={`复制 ${label}`}
       >
         <Copy size={11} aria-hidden="true" />
       </button>

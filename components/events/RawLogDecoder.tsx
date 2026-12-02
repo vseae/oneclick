@@ -170,6 +170,7 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
                     <button
                       type="button"
                       onClick={() => copyToClipboard(param.value)}
+                      data-tooltip="复制参数值"
                       className="cursor-pointer break-all text-left transition-colors hover:text-[var(--terminal-blue)]"
                     >
                       {param.value}

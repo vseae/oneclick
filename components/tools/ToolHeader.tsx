@@ -23,7 +23,7 @@ export default function ToolHeader({ title, subtitle, chip, action }: ToolHeader
             onClick={chrome.onBack}
             className="terminal-btn terminal-btn-secondary terminal-btn-icon h-8 w-8 shrink-0"
             aria-label="返回全部工具"
-            title="全部工具"
+            data-tooltip="全部工具"
           >
             <ArrowLeft size={14} aria-hidden="true" />
           </button>
@@ -46,7 +46,7 @@ export default function ToolHeader({ title, subtitle, chip, action }: ToolHeader
             onClick={chrome.onExpand}
             className="terminal-btn terminal-btn-secondary terminal-btn-icon h-8 w-8 shrink-0"
             aria-label={chrome.expanded ? "收起工具" : "展开工具"}
-            title={chrome.expanded ? "收起工具" : "展开工具"}
+            data-tooltip={chrome.expanded ? "收起工具" : "展开工具"}
           >
             {chrome.expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
           </button>
