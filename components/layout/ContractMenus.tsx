@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, FileCode2, FolderInput, MousePointer2, Pencil, Plug, Trash2, X } from "lucide-react";
+import { Check, Copy, Download, FileCode2, FolderInput, MousePointer2, Pencil, Plug, Trash2, X } from "lucide-react";
 
 export type SortBy = "newest" | "oldest" | "name-asc" | "name-desc";
 export type ContractMenuAction = "open" | "edit" | "selector" | "move" | "delete" | "select" | "exitSelection";
@@ -18,10 +18,11 @@ interface ActionsMenuProps {
   selectedCount: number;
   onAction: (action: ContractMenuAction) => void;
   onCopyAbi: () => void;
+  onFetchAbi: () => void;
   onClose: (restoreFocus?: boolean) => void;
 }
 
-export function ActionsMenu({ position, selectionMode, selectedCount, onAction, onCopyAbi, onClose }: ActionsMenuProps) {
+export function ActionsMenu({ position, selectionMode, selectedCount, onAction, onCopyAbi, onFetchAbi, onClose }: ActionsMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -77,6 +78,9 @@ export function ActionsMenu({ position, selectionMode, selectedCount, onAction, 
       </button>
       <button type="button" role="menuitem" onClick={onCopyAbi} className="menu-item">
         <Copy size={14} aria-hidden="true" />复制 ABI
+      </button>
+      <button type="button" role="menuitem" onClick={onFetchAbi} className="menu-item">
+        <Download size={14} aria-hidden="true" />拉取abi
       </button>
       <button type="button" role="menuitem" onClick={() => onAction("move")} className="menu-item">
         <FolderInput size={14} aria-hidden="true" />{selectedCount > 1 ? `批量移动 (${selectedCount})` : "移动到目录"}

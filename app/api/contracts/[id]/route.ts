@@ -21,7 +21,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const { id: rawId } = await context.params;
     const id = parsePositiveId(rawId);
-    getSqliteStore().updateContractById(id, await request.json());
+    const expectedAddressChainKey = new URL(request.url).searchParams.get("expectedAddressChainKey");
+    getSqliteStore().updateContractById(id, await request.json(), expectedAddressChainKey);
     return emptyOk();
   } catch (error) {
     return fail(error);

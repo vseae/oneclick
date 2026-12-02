@@ -180,8 +180,8 @@ export async function deleteContracts(ids: number[], chainId: number): Promise<v
   await fetchJson<null>("/api/contracts/batch", jsonRequest("DELETE", { ids, chainId }));
 }
 
-export async function updateContractById(id: number, updates: UpdateContractInput): Promise<void> {
-  await fetchJson<null>(`/api/contracts/${id}`, jsonRequest("PATCH", updates));
+export async function updateContractById(id: number, updates: UpdateContractInput, expectedAddressChainKey?: string): Promise<void> {
+  await fetchJson<null>(`/api/contracts/${id}${buildQuery({ expectedAddressChainKey })}`, jsonRequest("PATCH", updates));
 }
 
 export async function listDirectoriesByChainId(chainId: number): Promise<ContractDirectoryRecord[]> {

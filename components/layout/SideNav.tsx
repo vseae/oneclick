@@ -10,7 +10,9 @@ import {
   FileUp,
   FolderPlus,
   FolderInput,
+  LoaderCircle,
   MoreVertical,
+  RefreshCw,
   Search,
   Trash2,
   X,
@@ -18,8 +20,8 @@ import {
 import { toast } from "sonner";
 import { SUPPORTED_CHAINS } from "@/lib/chains";
 import { useHydrated } from "@/lib/use-hydrated";
-import { deleteContract, deleteContracts, deleteDirectory, exportLocalData, moveContractToDirectory, moveContractsToDirectory } from "@/lib/local-store";
-import { directoryKeys, useDirectories } from "@/lib/queries";
+import { deleteContract, deleteContracts, deleteDirectory, exportLocalData, listContractAbiChains, lookupContractAbi, moveContractToDirectory, moveContractsToDirectory, updateContractById } from "@/lib/local-store";
+import { contractKeys, directoryKeys, useDirectories } from "@/lib/queries";
 import type { ContractDirectoryRecord, ContractRecord } from "@/lib/types";
 import type { DirectoryDialogMode } from "@/components/contracts/ContractDirectoryDialog";
 import ContractAddressActions from "@/components/contracts/ContractAddressActions";
@@ -68,6 +70,18 @@ function clampMenuPosition(x: number, y: number, width: number, height: number) 
   };
 }
 
+async function updateAbiFromExplorer({ id, chainId, address }: ContractRecord) {
+  const { contract, implementation } = await lookupContractAbi(chainId, address, AbortSignal.timeout(20_000));
+  const match = implementation?.match ?? contract.match;
+  if (!match) {
+    if (contract.unavailable || implementation?.unavailable) throw new Error("ABI 查询暂不可用");
+    return false;
+  }
+
+  await updateContractById(id, { abi: match.abi }, `${chainId}:${address.trim().toLowerCase()}`);
+  return true;
+}
+
 export default function SideNav({
   contracts,
   currentChainId,
@@ -87,6 +101,7 @@ export default function SideNav({
   const [selectorContract, setSelectorContract] = useState<ContractRecord | null>(null);
   const [editingContract, setEditingContract] = useState<ContractRecord | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [fetchingAllAbis, setFetchingAllAbis] = useState(false);
   const [deleteTargets, setDeleteTargets] = useState<ContractRecord[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [movingContracts, setMovingContracts] = useState(false);
@@ -100,6 +115,7 @@ export default function SideNav({
   }
 
   const menuTriggerRef = useRef<HTMLElement | null>(null);
+  const fetchingAbiIds = useRef(new Set<number>());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const longPressOpened = useRef(false);
@@ -339,7 +355,7 @@ export default function SideNav({
       selectionAnchor.current = contract.id;
       setSelection({ chainId: currentChainId, active: true, ids: [contract.id] });
     }
-    const position = clampMenuPosition(x, y, 184, 284);
+    const position = clampMenuPosition(x, y, 184, 316);
     setMenu({ kind: "actions", contract, ...position });
   };
 
@@ -407,6 +423,80 @@ export default function SideNav({
       toast.success("已复制到剪贴板");
     } catch {
       toast.error("复制失败");
+    }
+  };
+
+  const fetchContractAbi = async () => {
+    if (menu?.kind !== "actions") return;
+    const contract = menu.contract;
+    const { id, chainId } = contract;
+    closeMenu(true);
+    if (fetchingAbiIds.current.has(id)) return;
+
+    fetchingAbiIds.current.add(id);
+    const toastId = toast.loading("正在拉取 ABI…");
+    try {
+      if (!(await updateAbiFromExplorer(contract))) {
+        toast.warning("未找到已验证 ABI", { id: toastId });
+        return;
+      }
+
+      await queryClient.invalidateQueries({ queryKey: contractKeys.byChain(chainId) });
+      toast.success("ABI 已更新", { id: toastId });
+    } catch (error) {
+      toast.error(error instanceof Error && error.name !== "TimeoutError" ? error.message : "ABI 拉取失败", { id: toastId });
+    } finally {
+      fetchingAbiIds.current.delete(id);
+    }
+  };
+
+  const fetchAllContractAbis = async () => {
+    if (!visibleChainId || !contracts.length || fetchingAllAbis) return;
+    if (fetchingAbiIds.current.size) {
+      toast.warning("正在拉取合约 ABI，请稍后再试");
+      return;
+    }
+
+    for (const { id } of contracts) fetchingAbiIds.current.add(id);
+    setFetchingAllAbis(true);
+    const title = "正在批量拉取 ABI…";
+    const total = contracts.length;
+    const toastId = toast.loading(title, { description: `已处理 0/${total} 个合约` });
+    try {
+      const supportedChains = await listContractAbiChains(AbortSignal.timeout(10_000));
+      if (!supportedChains.includes(visibleChainId)) {
+        toast.warning("当前网络不支持自动获取 ABI", { id: toastId, description: "" });
+        return;
+      }
+
+      let updated = 0;
+      let missing = 0;
+      let failed = 0;
+      for (const [index, contract] of contracts.entries()) {
+        // Leave time between lookups since a proxy can require two explorer requests.
+        if (index > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
+        try {
+          if (await updateAbiFromExplorer(contract)) updated++;
+          else missing++;
+        } catch {
+          failed++;
+        }
+        toast.loading(title, { id: toastId, description: `已处理 ${index + 1}/${total} 个合约` });
+      }
+
+      if (updated) await queryClient.invalidateQueries({ queryKey: contractKeys.byChain(visibleChainId) });
+      const summary = `已更新 ${updated}/${total} 个合约的 ABI`;
+      if (missing || failed) {
+        const description = [missing ? `${missing} 个未找到已验证 ABI` : "", failed ? `${failed} 个拉取失败` : ""].filter(Boolean).join("，");
+        toast.warning(summary, { id: toastId, description });
+      } else {
+        toast.success(summary, { id: toastId, description: "" });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error && error.name !== "TimeoutError" ? error.message : "批量拉取 ABI 失败", { id: toastId, description: "" });
+    } finally {
+      for (const { id } of contracts) fetchingAbiIds.current.delete(id);
+      setFetchingAllAbis(false);
     }
   };
 
@@ -545,6 +635,16 @@ export default function SideNav({
               className="side-icon disabled:cursor-not-allowed disabled:opacity-40"
             >
               <FileUp size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="拉取所有合约的 ABI"
+              aria-busy={fetchingAllAbis}
+              onClick={() => void fetchAllContractAbis()}
+              disabled={!visibleChainId || !contracts.length || fetchingAllAbis}
+              className="side-icon disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {fetchingAllAbis ? <LoaderCircle size={14} className="motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
             </button>
             <ContractForm compact defaultChainId={currentChainId} onSuccess={onCatalogChanged} />
             <button
@@ -759,6 +859,7 @@ export default function SideNav({
           selectedCount={selectionMode && selectedIds.has(menu.contract.id) ? selectedContracts.length : 1}
           onAction={runMenuAction}
           onCopyAbi={copyContractAbi}
+          onFetchAbi={fetchContractAbi}
           onClose={closeMenu}
         />
       )}

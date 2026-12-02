@@ -145,6 +145,23 @@ describe("sqlite-store contracts", () => {
     ]);
   });
 
+  it("only applies a fetched ABI to the address and network it was fetched for", () => {
+    const store = createTempStore();
+    const { id } = store.upsertContract({ name: "TokenA", address: TOKEN_A, chainId: 1, abi: [] });
+    const abi = [{ type: "function", name: "symbol", inputs: [], outputs: [], stateMutability: "view" }] as const;
+
+    store.updateContractById(id, { abi }, `1:${TOKEN_A}`);
+    expect(store.getContractById(id)?.abi).toEqual(abi);
+
+    store.updateContractById(id, { address: TOKEN_B, abi: [] });
+    expect(() => store.updateContractById(id, { abi }, `1:${TOKEN_A}`)).toThrow("合约地址或网络已变更");
+    expect(store.getContractById(id)?.abi).toEqual([]);
+
+    store.updateContractById(id, { chainId: 56 });
+    expect(() => store.updateContractById(id, { abi }, `1:${TOKEN_B}`)).toThrow("合约地址或网络已变更");
+    expect(store.getContractById(id)?.abi).toEqual([]);
+  });
+
   it("deletes contract history through foreign key cascade", () => {
     const store = createTempStore();
     const { id } = store.upsertContract({

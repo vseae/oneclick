@@ -512,7 +512,7 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     })();
   };
 
-  const updateContractById = (id: number, rawUpdates: UpdateContractInput): void => {
+  const updateContractById = (id: number, rawUpdates: UpdateContractInput, expectedAddressChainKey: string | null = null): void => {
     const updates = assertContractUpdate(rawUpdates);
 
     const existing = getContractById(id);
@@ -535,11 +535,14 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     }
 
     const update = db.transaction(() => {
-      db.prepare(
+      const { changes } = db.prepare(
         `UPDATE contracts
          SET name = ?, address = ?, chainId = ?, abi = ?, addressChainKey = ?, directoryId = ?
-         WHERE id = ?`
-      ).run(nextName, nextAddress, nextChainId, serializeJson(nextAbi), nextAddressChainKey, nextDirectoryId, id);
+         WHERE id = ? AND (? IS NULL OR addressChainKey = ?)`
+      ).run(nextName, nextAddress, nextChainId, serializeJson(nextAbi), nextAddressChainKey, nextDirectoryId, id, expectedAddressChainKey, expectedAddressChainKey);
+      if (!changes && expectedAddressChainKey !== null) {
+        throw new Error("合约地址或网络已变更，请重新拉取 ABI");
+      }
       syncHistoryContractFields(db, id, nextName, nextAddress);
     });
     update();
