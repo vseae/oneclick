@@ -1,4 +1,5 @@
 import { getDefaultConfig } from "@rainbow-me/rainbowkit";
+import { injectedWallet } from "@rainbow-me/rainbowkit/wallets";
 import { http } from "wagmi";
 import {
   mainnet,
@@ -40,17 +41,11 @@ export const chains = [
   monadTestnetWithIcon,
 ] as const;
 
-/**
- * WalletConnect Cloud project ID. Required by RainbowKit's default wallet set —
- * without it the WalletConnect-based wallets fail to connect, so the value is
- * inlined at build time from the environment rather than defaulted silently.
- */
-const projectId = process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID ?? "";
-
 export const config = getDefaultConfig({
   appName: "OneClick",
   appDescription: "Interact with EVM smart contracts easily",
-  projectId,
+  projectId: "",
+  wallets: [{ groupName: "Browser wallets", wallets: [injectedWallet] }],
   chains,
   // Keep the server and the first client render on the same wallet state.
   // Wagmi reconnects persisted wallet state after hydration.
