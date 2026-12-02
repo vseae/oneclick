@@ -162,6 +162,10 @@ export function lookupContractAbi(chainId: number, address: string, signal: Abor
   return fetchJson(`/api/contracts/abi${buildQuery({ chainId, address })}`, { signal });
 }
 
+export function lookupContractNames(chainId: number, addresses: string[], signal: AbortSignal): Promise<Record<string, string>> {
+  return fetchJson("/api/contracts/names", { ...jsonRequest("POST", { chainId, addresses }), signal });
+}
+
 export async function upsertContract(input: UpsertContractInput): Promise<{ id: number; updated: boolean }> {
   return fetchJson("/api/contracts", jsonRequest("POST", input));
 }

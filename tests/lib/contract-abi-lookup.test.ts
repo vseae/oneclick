@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/contracts/abi/route";
+import { POST as lookupNames } from "@/app/api/contracts/names/route";
 
 const endpoint = "http://localhost/api/contracts/abi";
 const proxy = "0x1111111111111111111111111111111111111111";
@@ -35,6 +36,21 @@ function stubEtherscan(lookup: (url: URL) => Response) {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("returns only Etherscan names and keeps successful results when another lookup fails", async () => {
+  const fetchMock = stubEtherscan((url) => url.searchParams.get("address") === proxy
+    ? Response.json({ status: "1", result: [{ ContractName: " VaultFacet ", Implementation: implementation }] })
+    : new Response(null, { status: 429 }));
+
+  const response = await lookupNames(new Request("http://localhost/api/contracts/names", {
+    method: "POST",
+    body: JSON.stringify({ chainId: 1, addresses: [proxy, proxy.toUpperCase(), implementation] }),
+  }));
+
+  expect(await response.json()).toEqual({ data: { [proxy]: "VaultFacet" } });
+  expect(fetchMock.mock.calls.map(([url]) => new URL(url).searchParams.get("address")))
+    .toEqual([null, proxy, implementation]);
 });
 
 describe("contract ABI lookup", () => {

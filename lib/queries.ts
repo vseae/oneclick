@@ -6,6 +6,7 @@ import {
   listContractsByChainId,
   listDirectoriesByChainId,
   listHistory,
+  lookupContractNames,
   type LocalHistoryRecord,
 } from "@/lib/local-store";
 import type { ContractDirectoryRecord, ContractRecord } from "@/lib/types";
@@ -50,6 +51,19 @@ export function useContracts(chainId?: number) {
     queryFn: () => listContractsByChainId(chainId as number),
     enabled: typeof chainId === "number",
     staleTime: 30_000,
+  });
+}
+
+export function useDiamondFacetNames(chainId: number, facets?: readonly { facetAddress: string }[], enabled = true) {
+  const addresses = facets?.map(({ facetAddress }) => facetAddress.toLowerCase()).sort() ?? [];
+  return useQuery({
+    queryKey: ["diamond-facet-names", chainId, addresses],
+    queryFn: ({ signal }) => lookupContractNames(chainId, addresses, signal),
+    enabled: enabled && addresses.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    networkMode: "always",
   });
 }
 

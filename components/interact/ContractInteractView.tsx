@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useState, useMemo, useRef } from "react";
-import { encodeFunctionData, formatUnits, type AbiFunction, type Address } from "viem";
+import { useQuery } from "@tanstack/react-query";
+import { encodeFunctionData, formatUnits, isAddress, type AbiFunction, type Address, type Hex } from "viem";
 import { abiSelector, abiSignature, functionAbi, normalizeAbi, parameterType } from "@/lib/abi";
 import { useAccount } from "wagmi";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ import {
   parseMethodParams,
 } from "@/lib/contract-utils";
 import { parseAmount } from "@/lib/convert";
+import { createDiamondClient, inspectDiamond } from "@/lib/diamond";
 import { formatNativeAmount, getNativeChain, getNativeCurrency } from "@/lib/native-currency";
 import AbiParamInput from "@/components/AbiParamInput";
 import ContractAddressActions from "@/components/contracts/ContractAddressActions";
@@ -36,6 +38,7 @@ import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useWalletClients } from "@/lib/use-wallet-clients";
 import { addHistory, updateHistory as updateLocalHistory } from "@/lib/local-store";
+import { useDiamondFacetNames } from "@/lib/queries";
 import type { ContractRecord } from "@/lib/types";
 import ValueDisplay from "@/components/ValueDisplay";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
@@ -55,6 +58,7 @@ export interface InteractionPanelState {
 
 interface ContractInteractViewProps {
   contract: ContractRecord;
+  isCurrent: boolean;
   panelState?: InteractionPanelState;
   onPanelStateChange: (contract: ContractRecord, update: (current: InteractionPanelState) => InteractionPanelState) => void;
   onClose?: () => void;
@@ -104,6 +108,7 @@ function buildOverrides(options?: ExecuteOptions) {
 
 function MethodItem({
   method,
+  facet,
   isWrite,
   onExecute,
   onEstimateGas,
@@ -118,6 +123,7 @@ function MethodItem({
   onFormStateChange,
 }: {
   method: AbiFunction;
+  facet?: { address: string; name?: string };
   isWrite: boolean;
   onExecute: (params: string[], options: ExecuteOptions) => void;
   onEstimateGas?: (params: string[], options: ExecuteOptions) => Promise<GasEstimate>;
@@ -283,8 +289,8 @@ function MethodItem({
         aria-expanded={expanded}
         data-tooltip={`${expanded ? "收起" : "展开"} ${abiSignature(method)}`}
       >
-        <div className="flex items-center gap-3">
-          <div className={`w-2 h-2 ${isWrite ? "bg-[var(--terminal-orange)]" : "bg-[var(--terminal-green)]"}`} aria-hidden="true" />
+        <div className={`flex items-center gap-x-3 ${facet ? "min-w-0 flex-wrap gap-y-1 pr-2 text-left" : ""}`}>
+          <div className={`w-2 h-2 shrink-0 ${isWrite ? "bg-[var(--terminal-orange)]" : "bg-[var(--terminal-green)]"}`} aria-hidden="true" />
           <span className="font-mono text-[13px] font-medium">{method.name}</span>
           <code className="text-[11px] font-mono bg-[var(--terminal-fill)] px-1.5 py-0.5 border border-[var(--terminal-separator)] text-[var(--terminal-text-secondary)]">
             {abiSelector(method)}
@@ -299,11 +305,16 @@ function MethodItem({
               PAYABLE
             </span>
           )}
+          {facet && (
+            <span className="min-w-0 break-all text-[11px] text-[var(--terminal-text-secondary)]" title={facet.address}>
+              {facet.name ?? <code>{facet.address}</code>}
+            </span>
+          )}
         </div>
         {expanded ? (
-          <ChevronUp size={16} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
+          <ChevronUp size={16} className="shrink-0 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
         ) : (
-          <ChevronDown size={16} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
+          <ChevronDown size={16} className="shrink-0 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
         )}
       </button>
 
@@ -546,6 +557,7 @@ function MethodItem({
 
 export default memo(function ContractInteractView({
   contract,
+  isCurrent,
   panelState,
   onPanelStateChange,
   onClose,
@@ -594,6 +606,29 @@ export default memo(function ContractInteractView({
     () => writeMethods.filter(isPayableMethod).length,
     [writeMethods]
   );
+  const contractChain = getNativeChain(contract.chainId);
+  const contractAddress = contract.address.toLowerCase();
+  const { data: inspection } = useQuery({
+    queryKey: ["diamond-inspection", contract.chainId, contractAddress],
+    enabled: isCurrent && Boolean(contractChain) && isAddress(contractAddress),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      if (!contractChain || !isAddress(contractAddress)) return null;
+      const client = createDiamondClient(contractChain);
+      return inspectDiamond(client, contractAddress, await client.getBlockNumber({ cacheTime: 0 }));
+    },
+  });
+  const diamondFacets = inspection?.facets;
+  const { data: facetNames } = useDiamondFacetNames(contract.chainId, diamondFacets, isCurrent && methods.length > 0);
+  const facetAddressesBySelector = useMemo(() => {
+    const addresses = new Map<Hex, Address>();
+    for (const { facetAddress, functionSelectors } of diamondFacets ?? []) {
+      for (const selector of functionSelectors) addresses.set(selector, facetAddress);
+    }
+    return addresses;
+  }, [diamondFacets]);
   const filterMethods = (items: AbiFunction[]) => {
     const query = methodSearch.trim().toLowerCase();
     if (!query) return items;
@@ -840,7 +875,10 @@ export default memo(function ContractInteractView({
               </span>
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-[16px] font-semibold tracking-[0.06em] ">[{contract.name}]</h2>
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="min-w-0 truncate text-[16px] font-semibold tracking-[0.06em]">[{contract.name}]</h2>
+                {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">钻石代理</span>}
+              </div>
               <div className="flex items-center gap-1">
                 <p className="truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
                 <ContractAddressActions address={contract.address} chainId={contract.chainId} />
@@ -945,10 +983,15 @@ export default memo(function ContractInteractView({
                 currentMethods.map(method => {
                   const signature = abiSignature(method);
                   const methodKey = getMethodKey(method);
+                  const facetAddress = facetAddressesBySelector.get(methodKey);
                   return (
                     <MethodItem
                       key={`${signature}-${isConnected ? `${chainId}-${address}` : "disconnected"}`}
                       method={method}
+                      facet={diamondFacets ? {
+                        address: facetAddress ?? contract.address,
+                        name: facetAddress ? facetNames?.[facetAddress.toLowerCase()] : undefined,
+                      } : undefined}
                       contract={contract}
                       canInteract={canInteract}
                       formState={methodForms?.[signature]}

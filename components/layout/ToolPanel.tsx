@@ -8,6 +8,7 @@ import {
   Clock,
   Code,
   Coins,
+  Diamond,
   FileCode,
   Fingerprint,
   Hash,
@@ -28,6 +29,7 @@ import EventLogTool from "@/components/EventLogTool";
 import SignatureLookupTool from "@/components/SignatureLookupTool";
 import EncoderTool from "@/components/EncoderTool";
 import BatchReadTool from "@/components/BatchReadTool";
+import DiamondTool from "@/components/DiamondTool";
 
 const converters = [
   {
@@ -116,6 +118,13 @@ const directTools = [
     description: "4 字节 / Topic 反查",
     icon: Fingerprint,
     component: SignatureLookupTool,
+  },
+  {
+    value: "diamond",
+    label: "Diamond 解析",
+    description: "Facet 地址与方法",
+    icon: Diamond,
+    component: DiamondTool,
   },
 ] as const;
 

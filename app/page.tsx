@@ -150,6 +150,7 @@ export default function Home() {
                   <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
                     <ContractInteractView
                       contract={contract}
+                      isCurrent={isCurrent}
                       panelState={panelStates[targetKey]}
                       onPanelStateChange={handlePanelStateChange}
                       onClose={handleClosePanel}
