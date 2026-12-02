@@ -1,24 +1,20 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useAccount } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { clearHistory as clearLocalHistory, type LocalHistoryRecord } from "@/lib/local-store";
 import { historyKeys, useHistory } from "@/lib/queries";
 import { useSpring, animated, useTrail } from "react-spring";
 import { Trash2, Clock } from "lucide-react";
-import { useHydrated } from "@/lib/use-hydrated";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import ValueDisplay from "@/components/ValueDisplay";
 import { formatNativeAmount } from "@/lib/native-currency";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
 import TransactionHash from "@/components/TransactionHash";
 
-export default function HistoryView() {
-  const { chainId } = useAccount();
+export default function HistoryView({ chainId }: { chainId: number }) {
   const queryClient = useQueryClient();
-  const hydrated = useHydrated();
   const reducedMotion = useReducedMotion();
   const { data: history = [], isPending, error } = useHistory(chainId);
   const [methodFilter, setMethodFilter] = useState<"all" | "read" | "write">("all");
@@ -31,7 +27,6 @@ export default function HistoryView() {
   }, [error]);
 
   const clearHistory = async () => {
-    if (!chainId) return;
     if (!confirm("确定清空当前网络历史记录？")) return;
     try {
       await clearLocalHistory(undefined, chainId);
@@ -131,7 +126,7 @@ export default function HistoryView() {
             ))}
           </div>
           <span className="terminal-chip ml-auto">
-            {hydrated && chainId ? `Chain ${chainId}` : "未连接"}
+            Chain {chainId}
           </span>
         </div>
       </div>

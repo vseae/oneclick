@@ -402,6 +402,19 @@ describe("sqlite-store importLocalData", () => {
 });
 
 describe("sqlite-store contract directories", () => {
+  it("lists saved networks once, preferring networks with contracts over empty directories", () => {
+    const store = createTempStore();
+    expect(store.listCatalogChainIds()).toEqual([]);
+    store.createDirectory({ name: "Ethereum directory", chainId: 1 });
+    store.createDirectory({ name: "Custom directory", chainId: 123456 });
+    store.upsertContract({ name: "TokenA", address: TOKEN_A, chainId: 123456, abi: [] });
+    const { id } = store.upsertContract({ name: "TokenB", address: TOKEN_B, chainId: 56, abi: [] });
+
+    expect(store.listCatalogChainIds()).toEqual([56, 123456, 1]);
+    store.deleteContract(id);
+    expect(store.listCatalogChainIds()).toEqual([123456, 1]);
+  });
+
   it("persists directories, validates names and isolates them by network", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "contract-directories-"));
     tempDirs.push(dir);

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  listCatalogChainIds,
   listContractsByChainId,
   listDirectoriesByChainId,
   listHistory,
@@ -10,16 +11,29 @@ import {
 import type { ContractDirectoryRecord, ContractRecord } from "@/lib/types";
 
 export const contractKeys = {
+  all: ["contracts"] as const,
   byChain: (chainId?: number) => ["contracts", chainId] as const,
 };
 
 export const historyKeys = {
+  all: ["history"] as const,
   byChain: (chainId?: number) => ["history", chainId] as const,
 };
 
 export const directoryKeys = {
   byChain: (chainId?: number) => ["directories", chainId] as const,
 };
+
+export const catalogNetworksKey = ["catalog-networks"] as const;
+
+export function useCatalogNetworks(enabled: boolean) {
+  return useQuery({
+    queryKey: catalogNetworksKey,
+    queryFn: listCatalogChainIds,
+    enabled,
+    staleTime: 30_000,
+  });
+}
 
 export function useDirectories(chainId?: number) {
   return useQuery<ContractDirectoryRecord[]>({

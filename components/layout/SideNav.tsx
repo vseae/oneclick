@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SUPPORTED_CHAINS } from "@/lib/chains";
 import { useHydrated } from "@/lib/use-hydrated";
 import { deleteContract, deleteContracts, deleteDirectory, exportLocalData, moveContractToDirectory, moveContractsToDirectory } from "@/lib/local-store";
 import { directoryKeys, useDirectories } from "@/lib/queries";
@@ -45,6 +46,8 @@ type ActiveMenu =
 interface SideNavProps {
   contracts: ContractRecord[];
   currentChainId?: number;
+  savedChainIds?: number[];
+  onChangeChainId?: (chainId: number) => void;
   currentContractId: number | null;
   isLoading?: boolean;
   hasError?: boolean;
@@ -68,6 +71,8 @@ function clampMenuPosition(x: number, y: number, width: number, height: number) 
 export default function SideNav({
   contracts,
   currentChainId,
+  savedChainIds = [],
+  onChangeChainId,
   currentContractId,
   isLoading = false,
   hasError = false,
@@ -109,6 +114,8 @@ export default function SideNav({
   const [selectionBox, setSelectionBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
 
   const visibleChainId = hydrated ? currentChainId : undefined;
+  const availableChainIds = new Set([...savedChainIds, ...SUPPORTED_CHAINS.map(({ id }) => id)]);
+  if (visibleChainId !== undefined) availableChainIds.add(visibleChainId);
   const { data: directories = [], isPending: directoriesPending, error: directoriesError } = useDirectories(visibleChainId);
   const sortedDirectories = useMemo(() => [...directories].sort((a, b) => a.name.localeCompare(b.name)), [directories]);
   const selectionMode = selection.chainId === currentChainId && selection.active;
@@ -486,11 +493,25 @@ export default function SideNav({
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--terminal-blue)]/20 bg-[var(--terminal-blue)]/10 text-[var(--terminal-blue)]">
             <BookOpenText size={17} aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-[12px] font-semibold text-[var(--terminal-blue)]">CONTRACTS</p>
-            <p className="text-[10px] text-[var(--terminal-text-secondary)]">
-              {visibleChainId ? `Chain ${visibleChainId}` : "未连接钱包"}
-            </p>
+            {onChangeChainId && visibleChainId ? (
+              <select
+                aria-label="合约目录网络"
+                className="terminal-input terminal-input-compact mt-1 h-8 !text-[12px]"
+                value={visibleChainId}
+                onChange={(event) => { closeMenu(); onChangeChainId(Number(event.target.value)); }}
+                disabled={selectionBusy}
+              >
+                {[...availableChainIds].map((id) => (
+                  <option key={id} value={id}>{SUPPORTED_CHAINS.find((chain) => chain.id === id)?.name ?? `Chain ${id}`}</option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-[10px] text-[var(--terminal-text-secondary)]">
+                {visibleChainId ? `Chain ${visibleChainId}` : "加载网络…"}
+              </p>
+            )}
           </div>
         </div>
 
@@ -640,7 +661,7 @@ export default function SideNav({
           <div className="px-2 py-4 text-[11px] text-[var(--terminal-red)]">获取合约或目录失败，请检查网络后重试</div>
         ) : !contracts.length && !directories.length ? (
           <div className="px-2 py-4 text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-            {visibleChainId ? "当前网络暂无已导入合约" : "连接钱包后显示对应网络合约"}
+            当前网络暂无已导入合约
           </div>
         ) : search.trim() && !filteredContracts.length ? (
           <div className="px-2 py-4 text-[11px] text-[var(--terminal-text-secondary)]">未找到匹配的合约</div>

@@ -349,6 +349,19 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     return rows.map(rowToContract);
   };
 
+  const listCatalogChainIds = (): number[] => {
+    const rows = db.prepare(`
+      SELECT chainId FROM (
+        SELECT chainId, 0 AS priority FROM contracts
+        UNION
+        SELECT chainId, 1 AS priority FROM contract_directories
+      )
+      GROUP BY chainId
+      ORDER BY MIN(priority), chainId
+    `).all() as Array<{ chainId: number }>;
+    return rows.map(({ chainId }) => chainId);
+  };
+
   const getContractById = (id: number): LocalContractRecord | null => {
     const row = db.prepare("SELECT * FROM contracts WHERE id = ?").get(id) as ContractRow | undefined;
     return row ? rowToContract(row) : null;
@@ -743,6 +756,7 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
   return {
     listContracts,
     listContractsByChainId,
+    listCatalogChainIds,
     getContractById,
     upsertContract,
     upsertContractsBatch,

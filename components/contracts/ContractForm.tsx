@@ -247,7 +247,7 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
                   autoComplete="off"
                 />
                 <p className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]">
-                  支持数组或单个对象；chainId 缺省时使用当前钱包网络。
+                  支持数组或单个对象；chainId 缺省时使用合约目录当前选择的网络。
                 </p>
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -311,6 +311,9 @@ export default function ContractForm({ onSuccess, defaultChainId, compact = fals
                     {SUPPORTED_CHAINS.map((chain) => (
                       <option key={chain.id} value={chain.id}>{chain.name}</option>
                     ))}
+                    {defaultChainId && !SUPPORTED_CHAINS.some((chain) => chain.id === defaultChainId) && (
+                      <option value={defaultChainId}>Chain {defaultChainId}</option>
+                    )}
                   </select>
                 )}
                 {form.formState.errors.chainId && (

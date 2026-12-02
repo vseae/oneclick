@@ -10,7 +10,8 @@ import Header from "@/components/layout/Header";
 import SideNav from "@/components/layout/SideNav";
 import ToolPanel from "@/components/layout/ToolPanel";
 import type { InteractionPanelState } from "@/components/interact/ContractInteractView";
-import { contractKeys, historyKeys, useContracts } from "@/lib/queries";
+import { SUPPORTED_CHAINS } from "@/lib/chains";
+import { catalogNetworksKey, contractKeys, historyKeys, useCatalogNetworks, useContracts } from "@/lib/queries";
 import type { ContractRecord } from "@/lib/types";
 
 const ContractInteractView = dynamic(() => import("@/components/interact/ContractInteractView"), { ssr: false });
@@ -38,7 +39,14 @@ const EmptyState = memo(function EmptyState({ icon, title, subtitle }: { icon: R
 });
 
 export default function Home() {
-  const { isConnected, chainId } = useAccount();
+  const { isConnected, chainId: accountChainId } = useAccount();
+  const walletChainId = isConnected ? accountChainId : undefined;
+  const [catalogChainId, setCatalogChainId] = useState<number>();
+  const { data: savedChainIds, isPending: networksPending } = useCatalogNetworks(!walletChainId);
+  const chainId = walletChainId ?? catalogChainId ?? savedChainIds?.[0] ?? (networksPending ? undefined : SUPPORTED_CHAINS[0].id);
+  if (chainId !== undefined && chainId !== catalogChainId) {
+    setCatalogChainId(chainId);
+  }
   const queryClient = useQueryClient();
   const { data: contracts = [], error: contractsError, isPending: contractsPending } = useContracts(chainId);
 
@@ -101,13 +109,13 @@ export default function Home() {
   }, [queryClient, chainId]);
 
   const handleCatalogChanged = useCallback(async () => {
-    // Editing/upserting a contract also syncs the denormalized name/address on
-    // its System Log rows, so refresh both queries together.
+    // Imports can span networks, and edits also update the saved System Log entries.
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: contractKeys.byChain(chainId) }),
-      queryClient.invalidateQueries({ queryKey: historyKeys.byChain(chainId) }),
+      queryClient.invalidateQueries({ queryKey: contractKeys.all }),
+      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
+      queryClient.invalidateQueries({ queryKey: catalogNetworksKey }),
     ]);
-  }, [queryClient, chainId]);
+  }, [queryClient]);
 
   const handleHistoryUpdate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: historyKeys.byChain(chainId) });
@@ -119,8 +127,10 @@ export default function Home() {
       <SideNav
         contracts={contracts}
         currentChainId={chainId}
+        savedChainIds={savedChainIds}
+        onChangeChainId={walletChainId ? undefined : setCatalogChainId}
         currentContractId={visibleCurrentContract?.id ?? null}
-        isLoading={contractsPending && typeof chainId === "number"}
+        isLoading={contractsPending}
         hasError={Boolean(contractsError)}
         onSelectContract={handleSelectContract}
         onDeleteContracts={handleDeleteContracts}
@@ -131,39 +141,29 @@ export default function Home() {
         <div className="space-y-2 p-2 md:p-3">
           <div className="terminal-main-grid">
             <div className="terminal-main-contract min-w-0">
-              {!isConnected ? (
+              {visiblePanelIds.map((id) => {
+                const contract = contractById.get(id);
+                if (!contract) return null;
+                const isCurrent = visibleCurrentContract?.id === id;
+                const targetKey = getContractTargetKey(contract);
+                return (
+                  <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
+                    <ContractInteractView
+                      contract={contract}
+                      panelState={panelStates[targetKey]}
+                      onPanelStateChange={handlePanelStateChange}
+                      onClose={handleClosePanel}
+                      onHistoryUpdate={handleHistoryUpdate}
+                    />
+                  </div>
+                );
+              })}
+              {!visibleCurrentContract && (
                 <EmptyState
                   icon={<Plug size={24} className="text-[var(--terminal-text-secondary)]" />}
-                  title="Connect Wallet"
-                  subtitle="请连接钱包后加载合约面板与历史记录"
+                  title="Select Contract"
+                  subtitle="请从左侧合约列表选择一个合约以打开交互面板"
                 />
-              ) : (
-                <>
-                  {visiblePanelIds.map((id) => {
-                    const contract = contractById.get(id);
-                    if (!contract) return null;
-                    const isCurrent = visibleCurrentContract?.id === id;
-                    const targetKey = getContractTargetKey(contract);
-                    return (
-                      <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
-                        <ContractInteractView
-                          contract={contract}
-                          panelState={panelStates[targetKey]}
-                          onPanelStateChange={handlePanelStateChange}
-                          onClose={handleClosePanel}
-                          onHistoryUpdate={handleHistoryUpdate}
-                        />
-                      </div>
-                    );
-                  })}
-                  {!visibleCurrentContract && (
-                    <EmptyState
-                      icon={<Plug size={24} className="text-[var(--terminal-text-secondary)]" />}
-                      title="Select Contract"
-                      subtitle="请从左侧合约列表选择一个合约以打开交互面板"
-                    />
-                  )}
-                </>
               )}
             </div>
 
@@ -171,9 +171,9 @@ export default function Home() {
               <ToolPanel />
             </div>
 
-            {isConnected && (
+            {chainId !== undefined && (
               <div className="terminal-main-logs min-w-0">
-                <HistoryView />
+                <HistoryView chainId={chainId} />
               </div>
             )}
           </div>

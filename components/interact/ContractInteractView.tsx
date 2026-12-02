@@ -112,6 +112,7 @@ function MethodItem({
   result,
   transaction,
   contract,
+  canInteract,
   onCheckWallet,
   formState,
   onFormStateChange,
@@ -125,6 +126,7 @@ function MethodItem({
   result?: string;
   transaction?: { hash: string; chainId: number };
   contract: ContractRecord;
+  canInteract: boolean;
   onCheckWallet: (expectedAccount?: string) => Promise<string>;
   formState?: MethodFormState;
   onFormStateChange: (update: MethodFormState) => void;
@@ -350,7 +352,7 @@ function MethodItem({
               <button
                 className="terminal-btn terminal-btn-secondary min-w-[104px] flex-1"
                 onClick={handleEstimateGas}
-                disabled={estimating || busy || Boolean(valueError)}
+                disabled={!canInteract || estimating || busy || Boolean(valueError)}
               >
                 {estimating ? (
                   <span className="flex items-center gap-2">
@@ -364,7 +366,7 @@ function MethodItem({
               <button
                 className="terminal-btn terminal-btn-secondary min-w-[84px] flex-1"
                 onClick={handleSimulate}
-                disabled={simulating || loading || Boolean(valueError)}
+                disabled={!canInteract || busy || Boolean(valueError)}
               >
                 {simulating ? (
                   <span className="flex items-center gap-2">
@@ -378,7 +380,7 @@ function MethodItem({
               <button
                 className="terminal-btn min-w-[110px] flex-1 bg-[var(--terminal-orange)] text-white disabled:opacity-50"
                 onClick={handleSend}
-                disabled={busy || Boolean(valueError)}
+                disabled={!canInteract || busy || Boolean(valueError)}
               >
                 {loading ? (
                   <span className="flex items-center gap-2">
@@ -394,7 +396,7 @@ function MethodItem({
             <button
               className={`terminal-btn w-full ${isWrite ? "bg-[var(--terminal-orange)] text-white" : "terminal-btn-primary"}`}
               onClick={() => { if (validate()) onExecute(params, buildOptions()); }}
-              disabled={loading}
+              disabled={!canInteract || loading}
             >
               {loading ? (
                 <span className="flex items-center gap-2">
@@ -418,7 +420,7 @@ function MethodItem({
               <button
                 type="button"
                 onClick={() => { if (failedWrite) setPendingWrite(failedWrite); }}
-                disabled={!failedWrite || Boolean(valueError)}
+                disabled={!canInteract || !failedWrite || Boolean(valueError)}
                 className="terminal-btn terminal-btn-secondary mt-2 w-full text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 忽略预演，仍然发送
@@ -514,7 +516,7 @@ function MethodItem({
           )}
         </div>
       </animated.div>
-      {pendingWrite && (
+      {canInteract && pendingWrite && (
         <Dialog open onOpenChange={(open) => { if (!open) setPendingWrite(null); }}>
           <DialogContent className="max-h-[85vh] overflow-y-auto" showCloseButton={false}>
             <DialogTitle>确认写入交易</DialogTitle>
@@ -548,8 +550,9 @@ export default memo(function ContractInteractView({
   onClose,
   onHistoryUpdate,
 }: ContractInteractViewProps) {
-  const { chainId, address } = useAccount();
+  const { chainId, address, isConnected } = useAccount();
   const { publicClient: provider, walletClient } = useWalletClients();
+  const canInteract = isConnected && chainId === contract.chainId && provider !== null;
   const { activeTab = "read", methodSearch = "", methods: methodForms } = panelState ?? {};
   const [results, setResults] = useState<Record<string, string>>({});
   const [transactions, setTransactions] = useState<Record<string, { hash: string; chainId: number }>>({});
@@ -600,7 +603,8 @@ export default memo(function ContractInteractView({
   };
 
   const getProvider = () => {
-    if (!provider) throw new Error("请先连接钱包");
+    if (!isConnected || !provider) throw new Error("请先连接钱包");
+    if (chainId !== contract.chainId) throw new Error(`钱包网络与合约网络不一致，请切换到 Chain ID ${contract.chainId}`);
     return provider;
   };
 
@@ -881,6 +885,9 @@ export default memo(function ContractInteractView({
           </div>
         ) : (
           <>
+            {!isConnected && methods.length > 0 && (
+              <p className="mb-3 text-[12px] text-[var(--terminal-text-secondary)]">连接钱包后可执行链上查询和交易。</p>
+            )}
             <div className="mb-4 inline-flex gap-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-1" role="tablist" aria-label="方法类型">
               <button
                 id="methods-tab-read"
@@ -939,9 +946,10 @@ export default memo(function ContractInteractView({
                   const methodKey = getMethodKey(method);
                   return (
                     <MethodItem
-                      key={`${signature}-${chainId}-${address}`}
+                      key={`${signature}-${isConnected ? `${chainId}-${address}` : "disconnected"}`}
                       method={method}
                       contract={contract}
+                      canInteract={canInteract}
                       formState={methodForms?.[signature]}
                       onFormStateChange={(update) => updateMethodForm(signature, update)}
                       onCheckWallet={checkWriteWallet}

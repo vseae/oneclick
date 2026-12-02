@@ -93,7 +93,7 @@ export function parseContractImportPayload(
   options: ParseContractImportOptions
 ): UpsertContractInput[] {
   if (!Number.isSafeInteger(options.defaultChainId) || options.defaultChainId <= 0) {
-    throw new Error("当前钱包网络无效，无法导入合约");
+    throw new Error("当前网络无效，无法导入合约");
   }
 
   const items = Array.isArray(payload) ? payload : [payload];

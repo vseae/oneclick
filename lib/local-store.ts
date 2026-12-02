@@ -145,6 +145,10 @@ export async function listContractsByChainId(chainId: number): Promise<LocalCont
   return fetchJson(`/api/contracts${buildQuery({ chainId })}`, jsonRequest("GET"));
 }
 
+export function listCatalogChainIds(): Promise<number[]> {
+  return fetchJson("/api/contracts/networks", jsonRequest("GET"));
+}
+
 export async function getContractById(id: number): Promise<LocalContractRecord | null> {
   return fetchJson(`/api/contracts/${id}`, jsonRequest("GET"));
 }
