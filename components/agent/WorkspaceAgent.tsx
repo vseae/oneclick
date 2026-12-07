@@ -303,8 +303,8 @@ function AgentConversation({
             placeholder={t("输入消息")}
             value={input}
             maxLength={32000}
-            rows={2}
-            className="min-h-12 resize-none bg-background"
+            rows={1}
+            className="max-h-32 min-h-9 resize-none bg-background leading-[18px]"
             disabled={!session.configured}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
