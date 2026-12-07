@@ -5,108 +5,25 @@ import type { Translate } from "@/lib/i18n/translate";
 import AbiParamInput from "@/components/AbiParamInput";
 
 import { useMemo, useState } from "react";
-import { decodeFunctionResult, encodeFunctionData, type Abi, type AbiFunction, type Address, type Hex } from "viem";
-import { abiSelector, functionAbi, normalizeAbi } from "@/lib/abi";
+import { encodeFunctionData, type Abi, type AbiFunction } from "viem";
+import { abiSelector, normalizeAbi } from "@/lib/abi";
 import { useAccount } from "wagmi";
 import { toast } from "sonner";
 import { Copy, Play } from "lucide-react";
 import ToolHeader from "@/components/tools/ToolHeader";
 import ValueDisplay from "@/components/ValueDisplay";
 import { useContracts } from "@/lib/queries";
-import { MULTICALL3_ABI, getMulticall3Address } from "@/lib/multicall3";
+import { getMulticall3Address } from "@/lib/multicall3";
 import { useWalletClients } from "@/lib/use-wallet-clients";
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 import {
-  formatResult,
-  getReadableContractError,
   isReadMethod,
   parseMethodParams,
 } from "@/lib/contract-utils";
 
+import { executeAggregate, type AggregateCall, type RunResult } from "@/lib/batch-read";
+
 type Mode = "multi_method" | "multi_contract";
-
-interface RunResult {
-  key: string;
-  /** Method name in MULTI_METHOD mode, contract name in MULTI_CONTRACT mode. */
-  label: string;
-  address?: string;
-  success: boolean;
-  value?: string;
-  error?: string;
-}
-
-/** One read to include in a Multicall3 `aggregate3` batch. */
-interface AggregateCall {
-  key: string;
-  label: string;
-  address?: string;
-  target: string;
-  fragment: AbiFunction;
-  args: unknown[];
-  callData: string;
-}
-
-/**
- * Run every call through Multicall3 in a single `eth_call`.
- *
- * `aggregate3` reports a success flag per call, so one reverting method never
- * hides the others. Failed calls are replayed individually to recover the
- * revert reason (and any custom error) that Multicall3 does not return.
- */
-async function executeAggregate(
-  t: Translate,
-  provider: NonNullable<ReturnType<typeof useWalletClients>["publicClient"]>,
-  chainId: number,
-  abi: Abi,
-  calls: AggregateCall[],
-  account?: Address
-): Promise<RunResult[]> {
-  const multicallAddress = getMulticall3Address(chainId);
-  if (!multicallAddress) throw new Error(t("当前网络未部署 Multicall3"));
-
-  const { result: responses } = await provider.simulateContract({
-    address: multicallAddress as Address, abi: MULTICALL3_ABI, functionName: "aggregate3", account,
-    args: [calls.map((call) => ({ target: call.target as Address, allowFailure: true, callData: call.callData as Hex }))],
-  });
-
-  const results: RunResult[] = [];
-
-  for (let index = 0; index < calls.length; index += 1) {
-    const call = calls[index];
-    const response = responses[index];
-    const base = { key: call.key, label: call.label, address: call.address };
-
-    if (!response) {
-      results.push({ ...base, success: false, error: t("Multicall3 未返回该调用的结果") });
-      continue;
-    }
-
-    if (!response.success) {
-      let message = t("调用回滚");
-      try {
-        await provider.readContract({ address: call.target as Address, abi: functionAbi(call.fragment, normalizeAbi(abi)), functionName: call.fragment.name, args: call.args, account });
-      } catch (error) {
-        message = getReadableContractError(error);
-      }
-      results.push({ ...base, success: false, error: message });
-      continue;
-    }
-
-    try {
-      const decoded = decodeFunctionResult({ abi: [call.fragment], functionName: call.fragment.name, data: response.returnData });
-      const value = formatResult(decoded);
-      results.push({ ...base, success: true, value });
-    } catch (error) {
-      results.push({
-        ...base,
-        success: false,
-        error: t("返回数据解码失败：{0}", error instanceof Error ? t(error.message) : t("未知错误")),
-      });
-    }
-  }
-
-  return results;
-}
 
 function shortAddress(address: string) {
   if (address.length <= 12) return address;
@@ -285,6 +202,7 @@ export default function BatchReadTool() {
             key: `method-${abiSelector(method)}`,
             label: method.name,
             target: selectedContract.address,
+            abi: selectedContract.abi,
             fragment: method,
             args,
             callData: encodeFunctionData({ abi: [method], functionName: method.name, args }),
@@ -296,14 +214,7 @@ export default function BatchReadTool() {
           return;
         }
 
-        const nextResults = await executeAggregate(
-          t,
-          provider,
-          chainId,
-          selectedContract.abi,
-          calls,
-          address
-        );
+        const nextResults = await executeAggregate(t, provider, chainId, calls, address);
 
         setResults(nextResults);
         const failed = nextResults.filter((result) => !result.success).length;
@@ -353,6 +264,7 @@ export default function BatchReadTool() {
         label: target.name,
         address: target.address,
         target: target.address,
+        abi: selectedContract.abi,
         fragment: method,
         args: sharedArgs,
         callData,
@@ -360,14 +272,7 @@ export default function BatchReadTool() {
 
       if (!provider) throw new Error(t("请先连接钱包"));
 
-      const nextResults = await executeAggregate(
-        t,
-        provider,
-        chainId,
-        selectedContract.abi,
-        calls,
-        address
-      );
+      const nextResults = await executeAggregate(t, provider, chainId, calls, address);
 
       setResults(nextResults);
       const failed = nextResults.filter((result) => !result.success).length;

@@ -35,6 +35,7 @@ Set at least one of `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `ANTHROPIC
 
 - Import a contract by network and address. If a verified ABI is unavailable, paste the JSON ABI into a fenced JSON block in the chat. The assistant keeps existing catalog entries.
 - Read functions using the configured RPC for the contract's network. Read results are recorded in the System Log. Decode on-chain events by pasting a transaction hash and specifying its network.
+- Run Multicall3 batch reads, inspect Diamond facets, look up selectors and event signatures, and encode or decode calldata, transactions, and raw logs. The assistant also handles unit, base, bytes32, and UTC conversions.
 - Open a prepared Interaction Draft to review its parameters in the existing Interaction Panel. Use the connected wallet to review and sign the transaction.
 - Chat records are stored in SQLite for the browser session identified by its cookie. The assistant retains the 80 most recent messages and passes up to 24 to the model per turn. The existing contract and System Log export format covers those workspace records.
 

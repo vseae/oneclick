@@ -41,6 +41,16 @@ const toolLabels: Record<string, string> = {
   list_system_log: "查看系统日志",
   decode_receipt_logs: "解码链上事件",
   use_evm_tool: "运行 EVM 工具",
+  batch_read_contracts: "批量读取",
+  abi_selectors: "解析 ABI 选择器",
+  lookup_signature: "签名反查",
+  encode_calldata: "编码器",
+  decode_calldata: "Calldata 解码",
+  decode_transaction: "交易解码",
+  decode_raw_log: "原始日志解码",
+  inspect_diamond: "Diamond 解析",
+  convert_base: "进制转换",
+  convert_timestamp: "时间戳 ↔ UTC",
 };
 
 export default function WorkspaceAgent(props: WorkspaceAgentProps) {

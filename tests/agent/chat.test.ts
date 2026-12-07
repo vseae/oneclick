@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encodeAbiParameters, encodeEventTopics, parseAbiItem } from "viem";
+import { encodeAbiParameters, encodeEventTopics, parseAbiItem, toEventSelector, toFunctionSelector } from "viem";
 import { GET, POST } from "@/app/api/chat/route";
 import { GET as GET_MODELS } from "@/app/api/chat/models/route";
 import { interactionDraftSchema, validateWriteDraft } from "@/lib/agent/contracts";
@@ -20,10 +20,15 @@ vi.mock("@/lib/server/sqlite-store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/server/sqlite-store")>(),
   getSqliteStore: vi.fn(),
 }));
-const { getTransactionReceipt } = vi.hoisted(() => ({ getTransactionReceipt: vi.fn() }));
+const { getTransaction, getTransactionReceipt, readContract, simulateContract } = vi.hoisted(() => ({
+  getTransaction: vi.fn(),
+  getTransactionReceipt: vi.fn(),
+  readContract: vi.fn<() => Promise<unknown>>(async () => "TST"),
+  simulateContract: vi.fn(),
+}));
 vi.mock("viem", async (importOriginal) => ({
   ...await importOriginal<typeof import("viem")>(),
-  createPublicClient: () => ({ readContract: async () => "TST", getTransactionReceipt }),
+  createPublicClient: () => ({ readContract, getTransaction, getTransactionReceipt, simulateContract, getBlockNumber: async () => BigInt(10) }),
 }));
 
 const route = "http://localhost:3006/api/chat";
@@ -135,6 +140,12 @@ describe("Contract Assistant", () => {
     expect(stream).toContain("The symbol is TST.");
     expect(agentModelRegistry.languageModel).toHaveBeenCalledWith("anthropic/claude-sonnet-4-6");
     expect(model.doStreamCalls.map(({ reasoning }) => reasoning)).toEqual(["high", "high", "high"]);
+    expect(model.doStreamCalls[0].tools).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "batch_read_contracts" }),
+      expect.objectContaining({ name: "lookup_signature" }),
+      expect.objectContaining({ name: "decode_transaction" }),
+      expect.objectContaining({ name: "inspect_diamond" }),
+    ]));
     expect(store.listHistory({ chainId: 1 })).toMatchObject([{ contractId: 1, methodName: "symbol", result: "TST" }]);
     const restored = await GET(new NextRequest(route, { headers: { Cookie: cookie } })).json();
     expect(restored.messages).toHaveLength(2);
@@ -262,6 +273,88 @@ describe("Contract Assistant", () => {
     expect(await tools.use_evm_tool.execute({
       operation: "parse_units", input: "1", decimals: 18, types: null,
     }, execution)).toMatchObject({ result: "1000000000000000000" });
+  });
+
+  it("encodes calldata and constructor arguments, then decodes an actual transaction shape", async () => {
+    const transfer = parseAbiItem("function transfer(address recipient, uint256 amount) returns (bool)");
+    const constructor = { type: "constructor", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }] } as const;
+    const { id } = store.upsertContract({ name: "Token", address, chainId: 1, abi: [transfer, constructor] });
+    const tools = createAgentTools(store, "");
+    const encoded = await tools.encode_calldata.execute({
+      contractId: id, signature: "transfer(address,uint256)", params: [address, "42"],
+    }, execution);
+    expect(encoded).toMatchObject({ selector: "0xa9059cbb" });
+    const data = "data" in encoded ? encoded.data : "";
+    expect(await tools.decode_calldata.execute({ contractId: id, data }, execution)).toMatchObject({
+      signature: "transfer(address,uint256)", params: [{ value: address }, { value: "42" }],
+    });
+    expect(await tools.encode_calldata.execute({ contractId: id, signature: "constructor", params: ["42"] }, execution))
+      .toMatchObject({ data: encodeAbiParameters([{ type: "uint256" }], [BigInt(42)]) });
+
+    getTransaction.mockResolvedValueOnce({ from: address, to: address, input: data, value: BigInt(0), blockNumber: BigInt(10) });
+    getTransactionReceipt.mockResolvedValueOnce({ status: "success", gasUsed: BigInt(21000), logs: [] });
+    expect(await tools.decode_transaction.execute({ chainId: 1, hash: `0x${"12".repeat(32)}` }, execution))
+      .toMatchObject({ status: "success", gasUsed: "21000", call: { signature: "transfer(address,uint256)" } });
+  });
+
+  it("runs a read-only Multicall3 batch and reports each result", async () => {
+    const abi = [parseAbiItem("function decimals() view returns (uint8)")];
+    const { id } = store.upsertContract({ name: "Token", address, chainId: 1, abi });
+    const calls = [{ contractId: id, signature: "decimals()", params: [] }];
+    simulateContract.mockResolvedValueOnce({ result: [{ success: true, returnData: encodeAbiParameters([{ type: "uint8" }], [18]) }] });
+    const tools = createAgentTools(store, "");
+    expect(await tools.batch_read_contracts.execute({ chainId: 1, calls }, execution))
+      .toMatchObject({ chainId: 1, results: [{ value: "18", success: true, label: "decimals()" }] });
+    expect(simulateContract).toHaveBeenCalledWith(expect.objectContaining({ functionName: "aggregate3", args: [[
+      expect.objectContaining({ target: address, allowFailure: true }),
+    ]] }));
+    await expect(tools.batch_read_contracts.execute({ chainId: 146, calls }, execution)).rejects.toThrow("selected network");
+  });
+
+  it("looks up selectors and decodes raw events using the saved ABI", async () => {
+    const event = parseAbiItem("event ValueSet(uint256 value)");
+    const topic = toEventSelector(event);
+    const { id } = store.upsertContract({ name: "Test", address, chainId: 1, abi: [event] });
+    const tools = createAgentTools(store, "");
+    expect(await tools.abi_selectors.execute({ contractId: id, search: "ValueSet" }, execution))
+      .toMatchObject({ total: 1, entries: [{ selector: topic, type: "event" }] });
+    expect(await tools.lookup_signature.execute({ chainId: 1, selector: topic }, execution))
+      .toMatchObject({ candidates: [expect.objectContaining({ source: "local", name: "ValueSet(uint256)" })] });
+    const data = encodeAbiParameters(event.inputs, [BigInt(42)]);
+    expect(await tools.decode_raw_log.execute({ chainId: 1, topics: [topic], data, contractId: null, signature: null }, execution))
+      .toMatchObject({ matches: [{ source: "local", name: "ValueSet", params: [{ value: "42" }] }] });
+  });
+
+  it("inspects Diamond facets and combines them with saved ABI signatures", async () => {
+    const selectors = ["facets()", "facetAddresses()", "facetAddress(bytes4)", "facetFunctionSelectors(address)"]
+      .map(toFunctionSelector);
+    store.upsertContract({ name: "Diamond", address, chainId: 1, abi: [parseAbiItem("function facetAddresses() view returns (address[])")] });
+    readContract
+      .mockResolvedValueOnce([{ facetAddress: address, functionSelectors: selectors }])
+      .mockResolvedValueOnce([address])
+      .mockResolvedValueOnce(address)
+      .mockResolvedValueOnce(selectors)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+    const tools = createAgentTools(store, "");
+    expect(await tools.inspect_diamond.execute({ chainId: 1, address }, execution))
+      .toMatchObject({ diamond: true, facetCount: 1, facets: [{
+        address, methodCount: 4, methods: expect.arrayContaining([{ selector: selectors[1], signature: "facetAddresses()" }]),
+      }] });
+  });
+
+  it("uses exact base and UTC converters and supports bytes32 round trips", async () => {
+    const tools = createAgentTools(store, "");
+    expect(await tools.convert_base.execute({ input: "0xffffffffffffffff", from: "16", to: "10" }, execution))
+      .toEqual({ result: "18446744073709551615" });
+    expect(await tools.convert_timestamp.execute({ direction: "utc_to_timestamp", input: "2025-01-01T00:00:00Z" }, execution))
+      .toMatchObject({ seconds: 1735689600, milliseconds: 1735689600000 });
+    expect(await tools.convert_timestamp.execute({ direction: "timestamp_to_utc", input: "1735689600000" }, execution))
+      .toMatchObject({ result: "2025-01-01 00:00:00 UTC" });
+    const encoded = await tools.use_evm_tool.execute({ operation: "string_to_bytes32", input: "EVM", decimals: null, types: null }, execution);
+    expect(await tools.use_evm_tool.execute({
+      operation: "bytes32_to_string", input: String("result" in encoded ? encoded.result : ""), decimals: null, types: null,
+    }, execution)).toMatchObject({ result: "EVM" });
   });
 
   it("keeps simultaneous turns from overwriting one another", () => {

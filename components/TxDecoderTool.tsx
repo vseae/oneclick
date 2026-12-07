@@ -3,8 +3,8 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { Translate } from "@/lib/i18n/translate";
 import { useState, useEffect, useCallback } from "react";
-import { decodeFunctionData, type Abi, type AbiFunction, type Hex } from "viem";
-import { abiSelector, normalizeAbi } from "@/lib/abi";
+import type { Abi, Hex } from "viem";
+import { normalizeAbi } from "@/lib/abi";
 import { decodeRawLogWithAbi } from "@/lib/event-log";
 import { formatNativeAmount } from "@/lib/native-currency";
 import { useAccount } from "wagmi";
@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { useSpring, animated } from "react-spring";
 import { FileSearch, Database, ClipboardPaste, ArrowRightLeft, ScrollText } from "lucide-react";
 import ToolHeader from "@/components/tools/ToolHeader";
-import { formatResult } from "@/lib/contract-utils";
+import { decodeContractCalldata } from "@/lib/calldata";
 import { listContractsByChainId } from "@/lib/local-store";
 import { useWalletClients } from "@/lib/use-wallet-clients";
 
@@ -182,17 +182,6 @@ export default function TxDecoderTool() {
     }
   }, [abiSource, savedContracts, selectedContractId, manualAbi, t]);
 
-  const decodeParams = (
-    fragment: AbiFunction,
-    decoded: readonly unknown[]
-  ): DecodedParam[] => {
-    return fragment.inputs.map((input, i) => ({
-      name: input.name ?? "",
-      type: input.type,
-      value: formatResult(decoded[i]),
-    }));
-  };
-
   const handleDecodeCalldata = () => {
     const trimmed = calldata.trim();
     if (!trimmed || !trimmed.startsWith("0x")) {
@@ -203,22 +192,12 @@ export default function TxDecoderTool() {
     if (!abi) return;
 
     try {
-      const iface = normalizeAbi(abi);
-      const selector = trimmed.slice(0, 10);
-      const fragment = iface.find((item): item is AbiFunction => item.type === "function" && abiSelector(item).toLowerCase() === selector.toLowerCase());
-
-      if (!fragment) {
+      const decoded = decodeContractCalldata(abi, trimmed as Hex);
+      if (!decoded) {
         toast.error(t("[DECODE_MISS] ABI 中无匹配函数"));
         return;
       }
-
-      const decoded = decodeFunctionData({ abi: [fragment], data: trimmed as Hex }).args ?? [];
-      const params = decodeParams(fragment, decoded);
-      setDecodedFunction({
-        functionName: fragment.name,
-        selector: abiSelector(fragment),
-        params,
-      });
+      setDecodedFunction(decoded);
       setTxInfo(null);
       setDecodedEvents([]);
       toast.success(t("[DECODE_OK] 解码成功"));
@@ -267,20 +246,7 @@ export default function TxDecoderTool() {
       // 解码函数调用
       const iface = normalizeAbi(abi);
       try {
-        const selector = tx.input.slice(0, 10);
-        const fragment = iface.find((item): item is AbiFunction => item.type === "function" && abiSelector(item).toLowerCase() === selector.toLowerCase());
-
-        if (fragment) {
-          const decoded = decodeFunctionData({ abi: [fragment], data: tx.input }).args ?? [];
-          const params = decodeParams(fragment, decoded);
-          setDecodedFunction({
-            functionName: fragment.name,
-            selector: abiSelector(fragment),
-            params,
-          });
-        } else {
-          setDecodedFunction(null);
-        }
+        setDecodedFunction(decodeContractCalldata(iface, tx.input));
       } catch {
         setDecodedFunction(null);
       }

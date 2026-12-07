@@ -835,5 +835,7 @@
   "加载中": "Loading",
   "无法加载服务商模型列表。": "Could not load the provider’s model list.",
   "暂无支持工具调用的模型。": "No tool-capable models are available.",
-  "请在服务端配置至少一家模型服务商的 API Key，然后刷新页面。": "Set an API key for at least one model provider on the server, then reload."
+  "请在服务端配置至少一家模型服务商的 API Key，然后刷新页面。": "Set an API key for at least one model provider on the server, then reload.",
+  "Calldata 解码": "Decode calldata",
+  "原始日志解码": "Decode raw logs"
 }
