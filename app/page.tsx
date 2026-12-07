@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useAccount } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,9 +13,12 @@ import ToolPanel from "@/components/layout/ToolPanel";
 import type { InteractionPanelState } from "@/components/interact/ContractInteractView";
 import { SUPPORTED_CHAINS } from "@/lib/chains";
 import { catalogNetworksKey, contractKeys, historyKeys, useCatalogNetworks, useContracts } from "@/lib/queries";
+import { getContractById } from "@/lib/local-store";
+import { validateWriteDraft, type AgentInteractionDraft, type ContractReference } from "@/lib/agent/contracts";
 import type { ContractRecord } from "@/lib/types";
 
 const ContractInteractView = dynamic(() => import("@/components/interact/ContractInteractView"), { ssr: false });
+const WorkspaceAgent = dynamic(() => import("@/components/agent/WorkspaceAgent"), { ssr: false });
 const HistoryView = dynamic(() => import("@/components/history/HistoryView"), { ssr: false });
 
 /** Keep a bounded number of panels mounted so switching contracts preserves in-session state. */
@@ -29,6 +32,8 @@ export default function Home() {
   const { t } = useLanguage();
   const { isConnected, chainId: accountChainId } = useAccount();
   const walletChainId = isConnected ? accountChainId : undefined;
+  const liveWalletChainId = useRef(walletChainId);
+  useEffect(() => { liveWalletChainId.current = walletChainId; }, [walletChainId]);
   const [catalogChainId, setCatalogChainId] = useState<number>();
   const { data: savedChainIds, isPending: networksPending } = useCatalogNetworks(!walletChainId);
   const chainId = walletChainId ?? catalogChainId ?? savedChainIds?.[0] ?? (networksPending ? undefined : SUPPORTED_CHAINS[0].id);
@@ -41,6 +46,7 @@ export default function Home() {
   const [currentContractId, setCurrentContractId] = useState<number | null>(null);
   const [openPanelIds, setOpenPanelIds] = useState<number[]>([]);
   const [panelStates, setPanelStates] = useState<Record<string, InteractionPanelState>>({});
+  const [draftRevisions, setDraftRevisions] = useState<Record<string, number>>({});
 
   const handlePanelStateChange = useCallback((
     contract: ContractRecord,
@@ -109,6 +115,38 @@ export default function Home() {
     void queryClient.invalidateQueries({ queryKey: historyKeys.byChain(chainId) });
   }, [queryClient, chainId]);
 
+  const handleAgentOpen = useCallback(async (target: ContractReference, draft?: AgentInteractionDraft) => {
+    const record = await getContractById(target.id);
+    if (!record || record.chainId !== target.chainId || record.address.toLowerCase() !== target.address.toLowerCase()) {
+      throw new Error(t("合约已更改，请让助手重新查询。"));
+    }
+    const walletChain = liveWalletChainId.current;
+    if (walletChain && walletChain !== record.chainId) {
+      const network = SUPPORTED_CHAINS.find(({ id }) => id === record.chainId)?.name ?? record.chainId;
+      throw new Error(t("请先将钱包切换到 {0}。", network));
+    }
+    if (draft) {
+      const selector = validateWriteDraft(record.abi, draft);
+      const key = getContractTargetKey(record);
+      handlePanelStateChange(record, (previous) => ({
+        ...previous,
+        activeTab: "write",
+        methodSearch: "",
+        methods: { ...previous.methods, [selector]: { expanded: true, params: draft.params, valueInput: draft.valueInput } },
+      }));
+      setDraftRevisions((previous) => ({ ...previous, [key]: (previous[key] ?? 0) + 1 }));
+    }
+    if (!walletChain) setCatalogChainId(record.chainId);
+    queryClient.setQueryData<ContractRecord[]>(contractKeys.byChain(record.chainId), (current) => {
+      if (!current) return undefined;
+      return current.some(({ id }) => id === record.id)
+        ? current.map((item) => item.id === record.id ? record : item)
+        : [record, ...current];
+    });
+    void queryClient.invalidateQueries({ queryKey: contractKeys.byChain(record.chainId) });
+    handleSelectContract(record);
+  }, [handlePanelStateChange, handleSelectContract, queryClient, t]);
+
   return (
     <div className="min-h-dvh bg-[var(--terminal-bg)] text-[var(--terminal-text)]">
       <Header />
@@ -136,6 +174,7 @@ export default function Home() {
               return (
                 <div key={`${id}:${targetKey}`} className={isCurrent ? "" : "hidden"} aria-hidden={!isCurrent}>
                   <ContractInteractView
+                    key={draftRevisions[targetKey] ?? 0}
                     contract={contract}
                     isCurrent={isCurrent}
                     panelState={panelStates[targetKey]}
@@ -173,6 +212,12 @@ export default function Home() {
           )}
         </div>
       </main>
+      <WorkspaceAgent
+        chainId={chainId}
+        currentContract={visibleCurrentContract}
+        onOpenContract={handleAgentOpen}
+        onWorkspaceChanged={handleCatalogChanged}
+      />
     </div>
   );
 }

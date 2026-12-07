@@ -61,3 +61,11 @@ _Avoid_: Dry run, test call
 **Batch Read**:
 Running several read-only calls at once — either multiple methods on one contract or one method across several contracts.
 _Avoid_: Multicall (when naming the feature; Multicall3 is the on-chain contract)
+
+## Contract Assistant
+
+**Contract Assistant**:
+The conversation in the contract workspace through which a user can operate the Contract Catalog, read contracts, inspect logs, and prepare an Interaction Draft for review.
+
+**On-chain Event Log**:
+An event emitted by a contract during a transaction. A transaction receipt contains its event logs and the address that emitted each one.
