@@ -2,6 +2,7 @@
 
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { setValueDecimals, useValueDecimals } from "@/lib/value-decimals";
 
 const PRESETS = [18, 6, 8];
@@ -43,16 +44,16 @@ export default function ValueDecimalsControl({ className }: { className?: string
   };
 
   return (
-    <div className={`flex items-center gap-1 ${className ?? ""}`}>
+    <div className={`flex min-w-0 flex-wrap items-center gap-1 ${className ?? ""}`}>
       <label htmlFor={id} className="sr-only">
         {t("结果小数位")}
       </label>
-      <div className="w-[112px] shrink-0">
+      <div className="relative w-28 shrink-0">
         <select
           id={id}
           value={selectValue}
           onChange={(event) => handleSelect(event.target.value)}
-          className="terminal-input cursor-pointer"
+          className="terminal-input h-9 cursor-pointer appearance-none !py-0 !pr-8 !pl-2.5"
           title={t("按此小数位换算结果显示与复制（18 常用于 ETH，6 常用于 USDC，8 常用于 WBTC）")}
         >
           <option value="raw">{t("原始值")}</option>
@@ -61,9 +62,10 @@ export default function ValueDecimalsControl({ className }: { className?: string
           <option value="8">{t("8 位小数")}</option>
           <option value="custom">{t("自定义…")}</option>
         </select>
+        <ChevronDown size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
       </div>
       {showCustomInput && (
-        <div className="w-[64px] shrink-0">
+        <div className="w-14 shrink-0">
           <input
             type="number"
             min={0}
@@ -73,7 +75,7 @@ export default function ValueDecimalsControl({ className }: { className?: string
               const next = Number(event.target.value);
               if (Number.isInteger(next) && next >= 0 && next <= 255) setValueDecimals(next);
             }}
-            className="terminal-input tabular-nums"
+            className="terminal-input h-9 !px-2 !py-0 tabular-nums"
             aria-label={t("自定义小数位")}
           />
         </div>

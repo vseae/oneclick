@@ -24,7 +24,7 @@ export default function ValueDisplay({ value, className }: ValueDisplayProps) {
     <span className={className}>
       <span className="break-all font-mono">{value}</span>
       {formatted !== null && (
-        <span className="mt-0.5 block text-[11px] text-[var(--terminal-text-secondary)]">
+        <span className="mt-0.5 block break-all text-[11px] text-[var(--terminal-text-secondary)]">
           = {formatted}
           <span className="ml-1 opacity-60">({decimals} {t("位小数)")}</span>
         </span>

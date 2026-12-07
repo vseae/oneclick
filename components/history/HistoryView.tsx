@@ -75,8 +75,8 @@ export default function HistoryView({ chainId }: { chainId: number }) {
       aria-label={t("系统日志")}
       className="terminal-card scroll-mt-20"
     >
-      <div className="terminal-panel-header flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="terminal-panel-header flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="terminal-section-title">{t("日志")}</h2>
           <div
             role="group"
@@ -96,10 +96,12 @@ export default function HistoryView({ chainId }: { chainId: number }) {
               </button>
             ))}
           </div>
+        </div>
+        <div className="ml-auto flex max-w-full items-center gap-1.5">
           <ValueDecimalsControl />
           {history.length > 0 && (
-            <button type="button" onClick={clearHistory} className="side-icon !text-[var(--terminal-red)]" aria-label={t("清空日志")} data-tooltip={t("清空日志")}>
-              <Trash2 size={16} aria-hidden="true" />
+            <button type="button" onClick={clearHistory} className="terminal-btn terminal-btn-secondary terminal-btn-icon size-9" aria-label={t("清空日志")} data-tooltip={t("清空日志")}>
+              <Trash2 size={16} className="text-[var(--terminal-red)]" aria-hidden="true" />
             </button>
           )}
         </div>

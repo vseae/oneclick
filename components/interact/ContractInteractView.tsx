@@ -502,18 +502,18 @@ function MethodItem({
 
           {result && (
             <div className="p-3 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" aria-live="polite">
-              <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                 <span className="shrink-0 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("Result")}</span>
-                <div className="flex items-center gap-1.5">
+                <div className="ml-auto flex max-w-full items-center gap-1.5">
                   <ValueDecimalsControl />
                   <button
                     type="button"
                     onClick={() => void copyResult()}
-                    className="p-1 border border-transparent hover:bg-[var(--terminal-hover)] hover:border-[var(--terminal-separator)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+                    className="terminal-btn terminal-btn-secondary terminal-btn-icon size-9"
                     aria-label={convertedResult !== null ? t("复制转换后的值") : t("复制原始值")}
                     data-tooltip={convertedResult !== null ? t("复制转换后的值") : t("复制原始值")}
                   >
-                    <Copy size={12} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
+                    <Copy size={16} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
                   </button>
                 </div>
               </div>
