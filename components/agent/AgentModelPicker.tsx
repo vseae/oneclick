@@ -5,11 +5,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { defaultReasoning, type GatewayModelList, type GatewayProviderList, type ReasoningPreference } from "@/lib/agent/models";
+import { defaultReasoning, type AgentModelList, type AgentProviderList, type ReasoningPreference } from "@/lib/agent/models";
 
 async function fetchCatalog<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("AI Gateway model catalog is unavailable.");
+  if (!response.ok) throw new Error("The model catalog is unavailable.");
   return response.json();
 }
 
@@ -34,22 +34,21 @@ export function useAgentModelPicker() {
 
   const providers = useQuery({
     queryKey: ["agent-model-providers"],
-    queryFn: ({ signal }) => fetchCatalog<GatewayProviderList>(catalogPath, signal),
+    queryFn: ({ signal }) => fetchCatalog<AgentProviderList>(catalogPath, signal),
     staleTime,
   });
-  const defaultModel = providers.data?.defaultModel;
-  const activeProvider = provider ?? defaultModel?.provider ?? providers.data?.providers[0]?.id;
+  const activeProvider = provider ?? providers.data?.defaultProvider;
   const models = useQuery({
     queryKey: ["agent-models", activeProvider],
-    queryFn: ({ signal }) => fetchCatalog<GatewayModelList>(
+    queryFn: ({ signal }) => fetchCatalog<AgentModelList>(
       `${catalogPath}?provider=${encodeURIComponent(activeProvider ?? "")}`, signal,
     ),
     enabled: Boolean(activeProvider),
     staleTime,
   });
   const modelList = models.data?.models ?? [];
-  const selectedModel = modelId ?? (provider === null ? defaultModel?.id : undefined);
-  const model = modelList.find(({ id }) => id === selectedModel);
+  const model = modelList.find(({ id }) => id === (modelId ?? (provider === null ? providers.data?.defaultModelId : undefined))) ??
+    (provider === null && modelId === null ? modelList[0] : undefined);
   const effectiveReasoning: ReasoningPreference = reasoning !== defaultReasoning && model?.reasoning.includes(reasoning) ? reasoning : defaultReasoning;
 
   return {
@@ -120,14 +119,14 @@ export function AgentModelPicker({
       </div>
       {error && (
         <div className="flex items-center justify-between gap-2" role="alert">
-          <p className="text-xs text-muted-foreground">{t("无法加载 AI Gateway 模型目录。")}</p>
+          <p className="text-xs text-muted-foreground">{t("无法加载服务商模型列表。")}</p>
           <Button type="button" variant="ghost" size="sm" onClick={() => {
             if (providers.isError) void providers.refetch();
             if (models.isError) void models.refetch();
           }}>{t("重试")}</Button>
         </div>
       )}
-      {!error && providers.isSuccess && (!activeProvider || (models.isSuccess && !modelList.length)) && (
+      {!error && providers.isSuccess && models.isSuccess && !modelList.length && (
         <p className="text-xs text-muted-foreground">{t("暂无支持工具调用的模型。")}</p>
       )}
     </div>

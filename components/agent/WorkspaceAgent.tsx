@@ -278,7 +278,7 @@ function AgentConversation({
         {!session.configured && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-            {t("请在服务端配置 AI_GATEWAY_API_KEY，然后刷新页面。")}
+            {t("请在服务端配置至少一家模型服务商的 API Key，然后刷新页面。")}
           </p>
         )}
         {(error || actionError) && (
