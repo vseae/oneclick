@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ArrowUp, ChevronRight, CircleAlert, LoaderCircle, MessageSquare, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AgentModelPicker, useAgentModelPicker } from "@/components/agent/AgentModelPicker";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
@@ -138,6 +139,7 @@ function AgentConversation({
   session, chainId, currentContract, onOpenContract, onWorkspaceChanged, open, onClose,
 }: WorkspaceAgentProps & { session: ChatSession; open: boolean; onClose: () => void }) {
   const { t, locale } = useLanguage();
+  const picker = useAgentModelPicker();
   const [input, setInput] = useState("");
   const [actionError, setActionError] = useState("");
   const [applying, setApplying] = useState(false);
@@ -180,14 +182,18 @@ function AgentConversation({
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || busy || !session.configured) return;
+    if (!text || busy || !session.configured || !picker.model) return;
     setInput("");
     setActionError("");
     clearError();
     follow.current = true;
     submittedContext.current = { chainId, contractId: currentContract?.id };
     void sendMessage({ text }, {
-      body: { context: { chainId: chainId ?? null, contractId: currentContract?.id ?? null, locale } },
+      body: {
+        model: picker.model.id,
+        reasoning: picker.reasoning,
+        context: { chainId: chainId ?? null, contractId: currentContract?.id ?? null, locale },
+      },
     });
   }
 
@@ -207,6 +213,7 @@ function AgentConversation({
 
   return (
     <>
+      <AgentModelPicker picker={picker} disabled={busy} />
       <div
         ref={scroll}
         role="log"
@@ -271,7 +278,7 @@ function AgentConversation({
         {!session.configured && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-            {t("请在服务端配置 OPENAI_API_KEY，然后刷新页面。")}
+            {t("请在服务端配置 AI_GATEWAY_API_KEY，然后刷新页面。")}
           </p>
         )}
         {(error || actionError) && (
@@ -302,7 +309,7 @@ function AgentConversation({
               <Square aria-hidden="true" />
             </Button>
           ) : (
-            <Button size="icon" type="submit" aria-label={t("发送消息")} disabled={!session.configured || !input.trim()}>
+            <Button size="icon" type="submit" aria-label={t("发送消息")} disabled={!session.configured || !picker.model || !input.trim()}>
               <ArrowUp aria-hidden="true" />
             </Button>
           )}

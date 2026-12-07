@@ -1,16 +1,21 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gateway } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, parseAbiItem } from "viem";
 import { GET, POST } from "@/app/api/chat/route";
+import { GET as GET_MODELS } from "@/app/api/chat/models/route";
 import { interactionDraftSchema, validateWriteDraft } from "@/lib/agent/contracts";
 import { createAgentTools } from "@/lib/server/agent-tools";
 import { createSqliteStore, getSqliteStore } from "@/lib/server/sqlite-store";
 
-vi.mock("@ai-sdk/openai", () => ({ openai: vi.fn() }));
+vi.mock("ai", async (importOriginal) => ({
+  ...await importOriginal<typeof import("ai")>(),
+  gateway: vi.fn(),
+}));
 vi.mock("@/lib/server/sqlite-store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/server/sqlite-store")>(),
   getSqliteStore: vi.fn(),
@@ -21,8 +26,18 @@ vi.mock("viem", async (importOriginal) => ({
   createPublicClient: () => ({ readContract: async () => "TST", getTransactionReceipt }),
 }));
 
-const { openai } = await import("@ai-sdk/openai");
 const route = "http://localhost:3006/api/chat";
+const modelCatalog = { data: [
+  { id: "openai/gpt-5-mini", name: "GPT-5 mini", owned_by: "openai", type: "language",
+    supported_parameters: ["tools"], supported_specifications: ["v4"], reasoning_options: [{ type: "effort", values: ["minimal", "low", "medium", "high"] }] },
+  { id: "anthropic/claude-test", name: "Claude Test", owned_by: "anthropic", type: "language",
+    supported_parameters: ["tools"], supported_specifications: ["v4"], reasoning_options: [{ type: "effort", values: ["low", "high", "max"] }] },
+  { id: "anthropic/claude-test-batch", name: "Claude Test (Batch)", owned_by: "anthropic", type: "language",
+    supported_parameters: ["tools"], supported_specifications: ["v4"] },
+  { id: "anthropic/legacy", name: "Legacy", owned_by: "anthropic", type: "language",
+    supported_parameters: ["tools"], supported_specifications: ["v3"] },
+  { id: "google/text-only", name: "Text Only", owned_by: "google", type: "language", supported_parameters: [] },
+] };
 const address = "0x1111111111111111111111111111111111111111";
 const abi = [
   { type: "function", name: "symbol", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
@@ -53,11 +68,18 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "evmclick-agent-"));
   store = createSqliteStore(join(directory, "app.sqlite"));
   vi.mocked(getSqliteStore).mockReturnValue(store);
-  vi.stubEnv("OPENAI_API_KEY", "test-key");
+  vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
+  vi.stubEnv("AI_GATEWAY_MODEL", "openai/gpt-5-mini");
+  vi.mocked(gateway).mockReset();
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url !== "https://ai-gateway.vercel.sh/v1/models") throw new Error("Unexpected outbound request.");
+    return Response.json(modelCatalog);
+  }));
   vi.stubEnv("ETHERSCAN_API_KEY", "");
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   store.close();
   rmSync(directory, { recursive: true, force: true });
@@ -65,7 +87,7 @@ afterEach(() => {
 
 describe("Contract Assistant", () => {
   it("imports, reads and persists the tool results in a browser-scoped transcript", async () => {
-    vi.mocked(openai).mockReturnValue(new MockLanguageModelV4({
+    const model = new MockLanguageModelV4({
       doStream: [
         toolStep("import_contract", "import-1", { chainId: 1, address, name: "Test" }),
         toolStep("read_contract", "read-1", { contractId: 1, signature: "symbol()", params: [], account: null }),
@@ -80,7 +102,8 @@ describe("Contract Assistant", () => {
           }),
         },
       ],
-    }) as unknown as ReturnType<typeof openai>);
+    });
+    vi.mocked(gateway).mockReturnValue(model as unknown as ReturnType<typeof gateway>);
 
     const init = GET(new NextRequest(route));
     const cookie = init.headers.get("Set-Cookie")?.split(";")[0] ?? "";
@@ -89,12 +112,16 @@ describe("Contract Assistant", () => {
       headers: { Cookie: cookie },
       body: JSON.stringify({
         message: { id: "user-1", role: "user", parts: [{ type: "text", text: userText }] },
+        model: "anthropic/claude-test",
+        reasoning: "high",
         context: { chainId: 1, contractId: null, locale: "en" },
       }),
     }));
     expect(response.status).toBe(200);
     const stream = await response.text();
     expect(stream).toContain("The symbol is TST.");
+    expect(gateway).toHaveBeenCalledWith("anthropic/claude-test");
+    expect(model.doStreamCalls.map(({ reasoning }) => reasoning)).toEqual(["high", "high", "high"]);
     expect(store.listHistory({ chainId: 1 })).toMatchObject([{ contractId: 1, methodName: "symbol", result: "TST" }]);
     const restored = await GET(new NextRequest(route, { headers: { Cookie: cookie } })).json();
     expect(restored.messages).toHaveLength(2);
@@ -103,6 +130,35 @@ describe("Contract Assistant", () => {
       expect.objectContaining({ type: "tool-read_contract", state: "output-available" }),
     ]));
     expect(await GET(new NextRequest(route)).json()).toMatchObject({ messages: [] });
+  });
+
+  it("lists only tool-capable providers and returns the selected provider's reasoning levels", async () => {
+    const catalog = await GET_MODELS(new NextRequest(`${route}/models`));
+    expect(await catalog.json()).toMatchObject({
+      providers: [{ id: "anthropic", name: "Anthropic" }, { id: "openai", name: "OpenAI" }],
+      defaultModel: { id: "openai/gpt-5-mini" },
+    });
+    const models = await GET_MODELS(new NextRequest(`${route}/models?provider=anthropic`));
+    expect(await models.json()).toEqual({
+      models: [{ id: "anthropic/claude-test", name: "Claude Test", provider: "anthropic", reasoning: ["low", "high", "max"] }],
+    });
+  });
+
+  it("rejects unknown models and unsupported effort before making a Gateway inference request", async () => {
+    const cookie = GET(new NextRequest(route)).headers.get("Set-Cookie")?.split(";")[0] ?? "";
+    const request = (model: string, reasoning: string) => new NextRequest(route, {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: JSON.stringify({
+        message: { id: "user-invalid", role: "user", parts: [{ type: "text", text: "Read contract" }] },
+        context: { chainId: 1, contractId: null, locale: "en" },
+        model, reasoning,
+      }),
+    });
+    expect((await POST(request("unknown/model", "provider-default"))).status).toBe(400);
+    expect((await POST(request("anthropic/claude-test", "medium"))).status).toBe(400);
+    expect(gateway).not.toHaveBeenCalled();
+    expect(await GET(new NextRequest(route, { headers: { Cookie: cookie } })).json()).toMatchObject({ messages: [] });
   });
 
   it("recognizes browser same-origin requests behind Next's internal origin and rejects cross-origin callers", async () => {

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { openai } from "@ai-sdk/openai";
-import { createAgentUIStreamResponse, isStepCount, isToolUIPart, ToolLoopAgent } from "ai";
+import { createAgentUIStreamResponse, gateway, isStepCount, isToolUIPart, ToolLoopAgent } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { defaultReasoning, reasoningEfforts } from "@/lib/agent/models";
+import { defaultGatewayChatModel, hasGatewayCredentials, listGatewayChatModels } from "@/lib/server/agent-models";
 import { createAgentTools, supportedAgentNetworks } from "@/lib/server/agent-tools";
 import { getSqliteStore } from "@/lib/server/sqlite-store";
 
@@ -17,6 +18,8 @@ const requestSchema = z.object({
     role: z.literal("user"),
     parts: z.tuple([z.object({ type: z.literal("text"), text: z.string().trim().min(1).max(32000) })]),
   }),
+  model: z.string().min(1).max(200).optional(),
+  reasoning: z.enum([defaultReasoning, ...reasoningEfforts]).default(defaultReasoning),
   context: z.object({
     chainId: z.number().int().positive().nullable(),
     contractId: z.number().int().positive().nullable(),
@@ -47,7 +50,7 @@ export function GET(request: NextRequest) {
   const id = sessionId(request);
   const response = NextResponse.json({
     messages: id ? getSqliteStore().loadAgentChat(id) : [],
-    configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
+    configured: hasGatewayCredentials(),
   }, { headers });
 
   if (!id) {
@@ -63,12 +66,21 @@ export async function POST(request: NextRequest) {
   if (isCrossOrigin(request)) return fail("The chat can only be accessed from this EVMClick instance.", 403);
   const id = sessionId(request);
   if (!id) return fail("Open the chat again to initialize a session.", 400);
-  if (!process.env.OPENAI_API_KEY?.trim()) return fail("Set OPENAI_API_KEY in the server environment.", 503);
+  if (!hasGatewayCredentials()) return fail("Set AI_GATEWAY_API_KEY in the server environment.", 503);
 
   const payload = requestSchema.safeParse(await request.json().catch(() => null));
   if (!payload.success) return fail("Enter a valid message of up to 32,000 characters.", 400);
 
-  const { message, context } = payload.data;
+  const { message, context, reasoning } = payload.data;
+  const modelId = payload.data.model ?? defaultGatewayChatModel();
+  const models = await listGatewayChatModels().catch(() => null);
+  if (!models) return fail("AI Gateway model catalog is unavailable.", 502);
+  const model = models.find(({ id }) => id === modelId);
+  if (!model) return fail("Choose an available model that supports tool calls.", 400);
+  if (reasoning !== defaultReasoning && !model.reasoning.includes(reasoning)) {
+    return fail("This model does not support the selected reasoning level.", 400);
+  }
+
   const store = getSqliteStore();
   const contract = context.contractId ? store.getContractById(context.contractId) : null;
   const currentContract = contract?.chainId === context.chainId
@@ -80,7 +92,8 @@ export async function POST(request: NextRequest) {
   if (!messages) return fail("This chat already has a response in progress.", 409);
 
   const agent = new ToolLoopAgent({
-    model: openai(process.env.OPENAI_MODEL?.trim() || "gpt-5-mini"),
+    model: gateway(model.id),
+    reasoning,
     instructions: [
       "You are the EVMClick workspace assistant. Match the user's language; use the workspace locale for ambiguous cases.",
       "Use project tools for actual operations. Only report a result or completed action when a tool returned it.",
