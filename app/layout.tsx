@@ -5,10 +5,10 @@ import { Providers } from "@/components/Providers";
 import ButtonTooltips from "@/components/ButtonTooltips";
 
 export const metadata: Metadata = {
-  title: "OneClick",
+  title: "EVMClick",
   description: "Interact with EVM smart contracts easily",
   icons: {
-    icon: "/icon.svg",
+    icon: { url: "/evmclick-mark.png", type: "image/png", sizes: "256x256" },
   },
 };
 

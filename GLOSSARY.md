@@ -1,4 +1,4 @@
-# OneClick Contract Interaction
+# EVMClick Contract Interaction
 
 This context defines the language used by the contract catalog and the contract interaction workspace.
 

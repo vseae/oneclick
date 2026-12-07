@@ -1,7 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Terminal, Wrench } from "lucide-react";
+import Image from "next/image";
+import { Wrench } from "lucide-react";
+import styles from "./Header.module.css";
 
 const CustomConnectButton = dynamic(() => import("@/components/CustomConnectButton"), {
   ssr: false,
@@ -12,11 +14,8 @@ export default function Header() {
     <header className="terminal-topbar">
       <div className="flex h-full w-full min-w-0 items-center justify-between gap-2 px-3 sm:px-5">
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--terminal-text)] text-white">
-            <Terminal size={17} aria-hidden="true" />
-          </span>
-          <h1 className="text-[17px] leading-none font-semibold tracking-tight">OneClick</h1>
-          <span className="ml-1 hidden border-l border-[var(--terminal-separator)] pl-3 text-[13px] text-[var(--terminal-text-secondary)] sm:inline">合约工作台</span>
+          <Image src="/evmclick-mark.png" alt="" width={32} height={32} className="size-8 shrink-0" loading="eager" unoptimized />
+          <h1 className={styles.wordmark}>EVMClick</h1>
         </div>
 
         <div className="flex min-w-0 items-center justify-end gap-1.5">

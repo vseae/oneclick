@@ -24,7 +24,7 @@
 
 源码核实：[`server.ts`](https://github.com/adrianmcli/eth95/blob/529061c/src/server.ts)监听 artifact 目录中的 JSON 文件增删改，并通过 WebSocket 通知前端；[`useQueryStringContract.ts`](https://github.com/adrianmcli/eth95/blob/529061c/src/app/features/main/useQueryStringContract.ts)解析 URL 网络及地址参数并加载合约；[`ByEtherscan.tsx`](https://github.com/adrianmcli/eth95/blob/529061c/src/app/features/add-contract/ByEtherscan.tsx)支持从 Etherscan 获取公开 ABI，[`ByArtifact.tsx`](https://github.com/adrianmcli/eth95/blob/529061c/src/app/features/add-contract/ByArtifact.tsx)支持粘贴 artifact JSON。仓库提供的[自定义 signer 输入](https://github.com/adrianmcli/eth95/blob/529061c/src/app/features/connection/CustomSigner.tsx)接收私钥或助记词；这是其实现事实，不代表推荐在网页中收集私钥。调查时仓库 HEAD 为 `529061c`，最新提交日期为 2024-07-28；未验证在线服务及旧依赖在当前环境中的可用性。
 
-## OneClick 现状与建议
+## EVMClick 现状与建议
 
 基于当前工作区源码和未连接钱包时的本地页面检查；未连接真实钱包，未发送交易。工作区已有未提交代码，分析包含这些当前改动。
 

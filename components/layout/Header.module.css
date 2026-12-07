@@ -1,0 +1,15 @@
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("/fonts/chakra-petch-bold-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.wordmark {
+  font-family: "Chakra Petch", var(--font-sans);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.015em;
+}

@@ -1,6 +1,6 @@
-# OneClick
+# EVMClick
 
-OneClick is a smart contract interaction tool for EVM networks. It lets you read and call contracts using their ABIs and provides utilities for working with on-chain data.
+EVMClick is a smart contract interaction tool for EVM networks. It lets you read and call contracts using their ABIs and provides utilities for working with on-chain data.
 
 ## Features
 

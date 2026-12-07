@@ -42,7 +42,7 @@ export const chains = [
 ] as const;
 
 export const config = getDefaultConfig({
-  appName: "OneClick",
+  appName: "EVMClick",
   appDescription: "Interact with EVM smart contracts easily",
   projectId: "",
   wallets: [{ groupName: "Browser wallets", wallets: [injectedWallet] }],
