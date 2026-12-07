@@ -85,7 +85,7 @@ describe("local-store api facade", () => {
       "/api/contracts",
       expect.objectContaining({
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: new Headers({ "Content-Type": "application/json", "Accept-Language": "zh-CN" }),
         body: JSON.stringify({
           name: "TokenA",
           address: "0x1111111111111111111111111111111111111111",
@@ -95,6 +95,18 @@ describe("local-store api facade", () => {
       })
     );
     expect(result).toEqual({ id: 7, updated: false });
+  });
+
+  it("sends the active page language on API requests", async () => {
+    const fetchMock = mockFetchOnce({ data: [] });
+    vi.stubGlobal("document", { documentElement: { lang: "zh-TW" } });
+    const store = await loadStore();
+
+    await store.listContracts();
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/contracts", expect.objectContaining({
+      headers: new Headers({ "Accept-Language": "zh-TW" }),
+    }));
   });
 
   it("imports local data through the local-data API", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fail, ok } from "@/app/api/_lib/responses";
+import { apiResponses } from "@/app/api/_lib/responses";
 import { contractAddressSchema } from "@/lib/contract-validation";
 import { listEtherscanAbiChains, resolveContractNames } from "@/lib/server/contract-abi-lookup";
 
@@ -9,6 +9,7 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const { ok, fail } = apiResponses(request);
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(new Error("请输入有效的合约地址和链 ID"));
 

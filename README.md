@@ -28,3 +28,13 @@ The project uses Next.js, React, wagmi, and viem. Contracts and operation histor
 pnpm test   # Run tests
 pnpm build  # Build for production
 ```
+
+## Languages
+
+Use the language menu in the top-right corner to choose English, 简体中文, or 繁體中文. EVMClick remembers the choice and sends it with API requests.
+
+API clients can set `Accept-Language` to `en`, `zh-CN`, or `zh-TW`. The API returns the selected locale in `Content-Language` and defaults to Simplified Chinese when no supported language is requested.
+
+```bash
+curl -H 'Accept-Language: zh-TW' 'http://localhost:3006/api/contracts/abi?chainId=-1'
+```

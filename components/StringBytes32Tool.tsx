@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { useSpring, animated } from "react-spring";
 import ConvertField from "@/components/tools/ConvertField";
@@ -16,10 +17,8 @@ import {
  * is why both sides of this tool stay editable and update each other.
  */
 export default function StringBytes32Tool() {
-  const [stringValue, setStringValue] = useState("");
-  const [bytes32Value, setBytes32Value] = useState("");
-  const [stringError, setStringError] = useState<string | null>(null);
-  const [bytes32Error, setBytes32Error] = useState<string | null>(null);
+  const { t } = useLanguage();
+  const [input, setInput] = useState<{ field: "string" | "bytes32"; value: string }>({ field: "string", value: "" });
 
   const fadeIn = useSpring({
     from: { opacity: 0, transform: "translateY(8px)" },
@@ -27,86 +26,45 @@ export default function StringBytes32Tool() {
     config: { tension: 280, friction: 24 },
   });
 
-  const changeString = (next: string) => {
-    setStringValue(next);
-    setBytes32Error(null);
-
-    if (!next) {
-      setStringError(null);
-      setBytes32Value("");
-      return;
-    }
-
-    const encoded = stringToBytes32(next);
-    if (encoded.ok) {
-      setStringError(null);
-      setBytes32Value(encoded.value);
-    } else {
-      setStringError(encoded.error);
-      setBytes32Value("");
-    }
-  };
-
-  const changeBytes32 = (next: string) => {
-    setBytes32Value(next);
-    setStringError(null);
-
-    if (!next.trim()) {
-      setBytes32Error(null);
-      setStringValue("");
-      return;
-    }
-
-    const normalized = normalizeBytes32(next);
-    if (!normalized.ok) {
-      setBytes32Error(normalized.error);
-      setStringValue("");
-      return;
-    }
-
-    setBytes32Error(null);
-    const decoded = bytes32ToString(normalized.value);
-    if (decoded.ok) {
-      setStringValue(decoded.value);
-    } else {
-      setStringValue("");
-      setStringError(decoded.error);
-    }
-  };
-
+  const encoded = input.field === "string" && input.value ? stringToBytes32(input.value, t) : null;
+  const normalized = input.field === "bytes32" && input.value.trim() ? normalizeBytes32(input.value, t) : null;
+  const decoded = normalized?.ok ? bytes32ToString(normalized.value, t) : null;
+  const stringValue = input.field === "string" ? input.value : decoded?.ok ? decoded.value : "";
+  const bytes32Value = input.field === "bytes32" ? input.value : encoded?.ok ? encoded.value : "";
+  const stringError = encoded && !encoded.ok ? encoded.error : decoded && !decoded.ok ? decoded.error : null;
+  const bytes32Error = normalized && !normalized.ok ? normalized.error : null;
   const usedBytes = utf8ByteLength(stringValue);
 
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="String ↔ Bytes32"
-        subtitle="UTF-8 字符串与 bytes32 互转（右补零，最多 32 字节）"
+        title={t("String ↔ Bytes32")}
+        subtitle={t("UTF-8 字符串与 bytes32 互转（右补零，最多 32 字节）")}
       />
 
       <div className="terminal-panel-body space-y-3">
         <ConvertField
-          label="String"
+          label={t("String")}
           value={stringValue}
-          onChange={changeString}
+          onChange={(value) => setInput({ field: "string", value })}
           error={stringError}
-          hint={`${usedBytes} / 32 字节${usedBytes >= 32 ? "（已满）" : ""}`}
-          placeholder="例如 USDC"
+          hint={t("{0} / 32 字节{1}", usedBytes, usedBytes >= 32 ? t("（已满）") : "")}
+          placeholder={t("例如 USDC")}
           inputMode="text"
         />
 
         <ConvertField
           label="Bytes32"
           value={bytes32Value}
-          onChange={changeBytes32}
+          onChange={(value) => setInput({ field: "bytes32", value })}
           error={bytes32Error}
-          hint="0x + 64 位十六进制；不足 32 字节会自动右补零"
+          hint={t("0x + 64 位十六进制；不足 32 字节会自动右补零")}
           placeholder="0x0000…"
           inputMode="text"
         />
 
         <p className="border-t border-[var(--terminal-separator)] pt-3 text-[10px] leading-snug text-[var(--terminal-text-secondary)]">
-          解码时以第一个 <code className="font-mono text-[var(--terminal-text)]">00</code> 字节作为结束符，
-          因此不满 32 字节的标识符可以正常还原；哈希类数据会提示不是合法 UTF-8。
+          {t("解码时以第一个")} <code className="font-mono text-[var(--terminal-text)]">00</code> {t("字节作为结束符， 因此不满 32 字节的标识符可以正常还原；哈希类数据会提示不是合法 UTF-8。")}
         </p>
       </div>
     </animated.div>

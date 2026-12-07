@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useEffect, useState } from "react";
 import { useSpring, animated } from "react-spring";
 import { Clock } from "lucide-react";
@@ -23,6 +24,7 @@ import {
  * browser timezone.
  */
 export default function UnixEpochTool() {
+  const { locale, t } = useLanguage();
   // Only mounted from a user gesture inside the tool dialog, so reading the
   // clock in the initializer cannot cause a hydration mismatch.
   const [now, setNow] = useState(() => Date.now());
@@ -45,7 +47,7 @@ export default function UnixEpochTool() {
   let epochError: string | null = null;
 
   if (epochInput.trim()) {
-    const parsed = parseEpochInput(epochInput);
+    const parsed = parseEpochInput(epochInput, t);
     if (parsed.ok) {
       epochMs = parsed.value.ms;
       epochUnit = parsed.value.unit;
@@ -58,11 +60,11 @@ export default function UnixEpochTool() {
   let utcError: string | null = null;
 
   if (utcInput) {
-    const parts = parseDateTimeLocalUtc(utcInput);
+    const parts = parseDateTimeLocalUtc(utcInput, t);
     if (!parts.ok) {
       utcError = parts.error;
     } else {
-      const seconds = utcPartsToEpochSeconds(parts.value);
+      const seconds = utcPartsToEpochSeconds(parts.value, t);
       if (seconds.ok) utcSeconds = seconds.value;
       else utcError = seconds.error;
     }
@@ -78,22 +80,21 @@ export default function UnixEpochTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="时间戳 ↔ UTC"
-        subtitle="Unix 时间戳与 UTC 日期双向互转"
+        title={t("时间戳 ↔ UTC")}
+        subtitle={t("Unix 时间戳与 UTC 日期双向互转")}
       />
 
       <div className="terminal-panel-body space-y-3">
         <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1 text-[10px] font-bold tracking-[0.08em] text-[var(--terminal-text-secondary)] uppercase">
-              <Clock size={11} aria-hidden="true" /> Now
-            </span>
+              <Clock size={11} aria-hidden="true" /> {t("Now")}</span>
             <button
               type="button"
               onClick={useNow}
               className="terminal-btn terminal-btn-secondary px-2 py-1 text-[10px]"
             >
-              填入当前时间
+              {t("填入当前时间")}
             </button>
           </div>
           <p className="mt-1 font-mono text-[20px] leading-none text-[var(--terminal-text)] tabular-nums">
@@ -106,30 +107,30 @@ export default function UnixEpochTool() {
 
         <section className="space-y-2">
           <p className="text-[10px] font-bold tracking-[0.08em] text-[var(--terminal-text-secondary)] uppercase">
-            [Timestamp → UTC]
+            {t("[Timestamp → UTC]")}
           </p>
 
           <ConvertField
-            label="Unix Timestamp"
+            label={t("Unix Timestamp")}
             value={epochInput}
             onChange={setEpochInput}
             error={epochError}
             inputMode="numeric"
             hint={
               epochUnit
-                ? `自动识别为${epochUnit === "seconds" ? "秒" : "毫秒"}`
-                : "10 位按秒解析，13 位按毫秒解析"
+                ? t("自动识别为{0}", epochUnit === "seconds" ? t("秒") : t("毫秒"))
+                : t("10 位按秒解析，13 位按毫秒解析")
             }
           />
 
           {epochMs !== null && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <ResultRow label="UTC" value={toUtcString(epochMs)} />
-              <ResultRow label="Local" value={toLocalString(epochMs)} />
+              <ResultRow label={t("Local")} value={toLocalString(epochMs, locale)} />
               <ResultRow label="ISO 8601" value={new Date(epochMs).toISOString()} />
               <ResultRow
-                label="Relative"
-                value={describeRelative(epochMs, now)}
+                label={t("Relative")}
+                value={describeRelative(epochMs, now, locale)}
               />
             </div>
           )}
@@ -137,7 +138,7 @@ export default function UnixEpochTool() {
 
         <section className="space-y-2 border-t border-[var(--terminal-separator)] pt-3">
           <p className="text-[10px] font-bold tracking-[0.08em] text-[var(--terminal-text-secondary)] uppercase">
-            [UTC → Timestamp]
+            {t("[UTC → Timestamp]")}
           </p>
 
           <div>
@@ -145,7 +146,7 @@ export default function UnixEpochTool() {
               htmlFor="utc-datetime"
               className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]"
             >
-              UTC 日期时间
+              {t("UTC 日期时间")}
             </label>
             <input
               id="utc-datetime"
@@ -158,7 +159,7 @@ export default function UnixEpochTool() {
               aria-invalid={Boolean(utcError)}
             />
             <p className="mt-1 text-[10px] text-[var(--terminal-text-secondary)]">
-              该时间按 UTC 解析，与浏览器时区无关
+              {t("该时间按 UTC 解析，与浏览器时区无关")}
             </p>
             {utcError && (
               <p className="mt-1 text-[10px] text-[var(--terminal-red)]" role="alert">
@@ -169,8 +170,8 @@ export default function UnixEpochTool() {
 
           {utcSeconds !== null && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <ResultRow label="Unix（秒）" value={String(utcSeconds)} />
-              <ResultRow label="Unix（毫秒）" value={String(utcSeconds * 1000)} />
+              <ResultRow label={t("Unix（秒）")} value={String(utcSeconds)} />
+              <ResultRow label={t("Unix（毫秒）")} value={String(utcSeconds * 1000)} />
             </div>
           )}
         </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useId } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -37,18 +38,19 @@ export default function ConvertField({
   inputMode = "decimal",
   ariaLabel,
 }: ConvertFieldProps) {
+  const { t } = useLanguage();
   const id = useId();
 
   const copyValue = async () => {
     if (!value) {
-      toast.error("没有可复制的内容");
+      toast.error(t("没有可复制的内容"));
       return;
     }
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("已复制到剪贴板");
+      toast.success(t("已复制到剪贴板"));
     } catch {
-      toast.error("复制失败");
+      toast.error(t("复制失败"));
     }
   };
 
@@ -75,8 +77,8 @@ export default function ConvertField({
           type="button"
           onClick={() => void copyValue()}
           className="side-icon shrink-0"
-          aria-label={`复制 ${label}`}
-          data-tooltip={`复制 ${label}`}
+          aria-label={t("复制 {0}", label)}
+          data-tooltip={t("复制 {0}", label)}
         >
           <Copy size={14} aria-hidden="true" />
         </button>

@@ -1,9 +1,10 @@
-import { emptyOk, fail, ok, parseOptionalPositiveInteger } from "@/app/api/_lib/responses";
+import { apiResponses, parseOptionalPositiveInteger } from "@/app/api/_lib/responses";
 import { getSqliteStore } from "@/lib/server/sqlite-store";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const { ok, fail } = apiResponses(request);
   try {
     const { searchParams } = new URL(request.url);
     const contractId = parseOptionalPositiveInteger(searchParams.get("contractId"));
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const { ok, fail } = apiResponses(request);
   try {
     const id = getSqliteStore().addHistory(await request.json());
     return ok({ id });
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const { emptyOk, fail } = apiResponses(request);
   try {
     const { searchParams } = new URL(request.url);
     const contractId = parseOptionalPositiveInteger(searchParams.get("contractId"));

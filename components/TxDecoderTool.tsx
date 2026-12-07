@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useState, useEffect, useCallback } from "react";
 import { decodeFunctionData, type Abi, type AbiFunction, type Hex } from "viem";
 import { abiSelector, normalizeAbi } from "@/lib/abi";
@@ -50,19 +52,20 @@ interface DecodedEvent {
   params: DecodedParam[];
 }
 
-function copyToClipboard(text: string) {
+function copyToClipboard(t: Translate, text: string) {
   navigator.clipboard.writeText(text).then(
-    () => toast.success("[COPIED] 已复制到剪贴板"),
-    () => toast.error("[COPY_FAILED] 复制失败")
+    () => toast.success(t("[COPIED] 已复制到剪贴板")),
+    () => toast.error(t("[COPY_FAILED] 复制失败"))
   );
 }
 
 function ClickToCopy({ value }: { value: string }) {
+  const { t } = useLanguage();
   return (
     <span
-      onClick={() => copyToClipboard(value)}
+      onClick={() => copyToClipboard(t, value)}
       className="cursor-pointer hover:text-[var(--terminal-blue)] transition-colors"
-      title="点击复制"
+      title={t("点击复制")}
     >
       {value}
     </span>
@@ -70,17 +73,18 @@ function ClickToCopy({ value }: { value: string }) {
 }
 
 function ParamsTable({ params }: { params: DecodedParam[] }) {
+  const { t } = useLanguage();
   if (params.length === 0) {
-    return <p className="text-[13px] text-[var(--terminal-text-secondary)]">无参数</p>;
+    return <p className="text-[13px] text-[var(--terminal-text-secondary)]">{t("无参数")}</p>;
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-[var(--terminal-text-secondary)] text-[12px]">
-            <th className="text-left pb-2 font-medium">参数名</th>
-            <th className="text-left pb-2 font-medium">类型</th>
-            <th className="text-left pb-2 font-medium">值</th>
+            <th className="text-left pb-2 font-medium">{t("参数名")}</th>
+            <th className="text-left pb-2 font-medium">{t("类型")}</th>
+            <th className="text-left pb-2 font-medium">{t("值")}</th>
           </tr>
         </thead>
         <tbody>
@@ -111,6 +115,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function TxDecoderTool() {
+  const { t } = useLanguage();
   const { chainId } = useAccount();
   const { publicClient: provider } = useWalletClients();
   const [mode, setMode] = useState<Mode>("calldata");
@@ -146,36 +151,36 @@ export default function TxDecoderTool() {
         .then((data) => {
           if (Array.isArray(data)) setSavedContracts(data);
         })
-        .catch(() => toast.error("[LOAD_FAILED] 获取合约列表失败"));
+        .catch(() => toast.error(t("[LOAD_FAILED] 获取合约列表失败")));
       return;
     }
     if (abiSource === "saved") {
       setSavedContracts([]);
       setSelectedContractId("");
     }
-  }, [abiSource, chainId]);
+  }, [abiSource, chainId, t]);
 
   const getAbi = useCallback((): Abi | null => {
     if (abiSource === "saved") {
       const contract = savedContracts.find((c) => c.id === selectedContractId);
       if (!contract) {
-        toast.error("[INPUT_REQUIRED] 请选择一个已保存的合约");
+        toast.error(t("[INPUT_REQUIRED] 请选择一个已保存的合约"));
         return null;
       }
       return contract.abi;
     } else {
       if (!manualAbi.trim()) {
-        toast.error("[INPUT_REQUIRED] 请输入 ABI JSON");
+        toast.error(t("[INPUT_REQUIRED] 请输入 ABI JSON"));
         return null;
       }
       try {
         return JSON.parse(manualAbi);
       } catch {
-        toast.error("[INVALID_INPUT] ABI JSON 格式无效");
+        toast.error(t("[INVALID_INPUT] ABI JSON 格式无效"));
         return null;
       }
     }
-  }, [abiSource, savedContracts, selectedContractId, manualAbi]);
+  }, [abiSource, savedContracts, selectedContractId, manualAbi, t]);
 
   const decodeParams = (
     fragment: AbiFunction,
@@ -191,7 +196,7 @@ export default function TxDecoderTool() {
   const handleDecodeCalldata = () => {
     const trimmed = calldata.trim();
     if (!trimmed || !trimmed.startsWith("0x")) {
-      toast.error("[INVALID_INPUT] 请输入有效的 calldata（0x 开头的十六进制字符串）");
+      toast.error(t("[INVALID_INPUT] 请输入有效的 calldata（0x 开头的十六进制字符串）"));
       return;
     }
     const abi = getAbi();
@@ -203,7 +208,7 @@ export default function TxDecoderTool() {
       const fragment = iface.find((item): item is AbiFunction => item.type === "function" && abiSelector(item).toLowerCase() === selector.toLowerCase());
 
       if (!fragment) {
-        toast.error("[DECODE_MISS] ABI 中无匹配函数");
+        toast.error(t("[DECODE_MISS] ABI 中无匹配函数"));
         return;
       }
 
@@ -216,23 +221,23 @@ export default function TxDecoderTool() {
       });
       setTxInfo(null);
       setDecodedEvents([]);
-      toast.success("[DECODE_OK] 解码成功");
+      toast.success(t("[DECODE_OK] 解码成功"));
     } catch {
-      toast.error("[DECODE_MISS] ABI 中无匹配函数");
+      toast.error(t("[DECODE_MISS] ABI 中无匹配函数"));
     }
   };
 
   const handleDecodeTxHash = async () => {
     const trimmed = txHash.trim();
     if (!trimmed || !trimmed.startsWith("0x") || trimmed.length !== 66) {
-      toast.error("[INVALID_INPUT] 请输入有效的交易哈希（66 位 0x 开头）");
+      toast.error(t("[INVALID_INPUT] 请输入有效的交易哈希（66 位 0x 开头）"));
       return;
     }
     const abi = getAbi();
     if (!abi) return;
 
     if (!provider) {
-      toast.error("[WALLET_MISSING] 请先连接钱包");
+      toast.error(t("[WALLET_MISSING] 请先连接钱包"));
       return;
     }
 
@@ -245,7 +250,7 @@ export default function TxDecoderTool() {
       ]);
 
       if (!tx) {
-        toast.error("[NOT_FOUND] 交易未找到，请确认链和哈希");
+        toast.error(t("[NOT_FOUND] 交易未找到，请确认链和哈希"));
         setLoading(false);
         return;
       }
@@ -253,8 +258,8 @@ export default function TxDecoderTool() {
       // 交易基本信息
       setTxInfo({
         from: tx.from,
-        to: tx.to || "合约创建",
-        value: formatNativeAmount(tx.value, network),
+        to: tx.to || t("合约创建"),
+        value: formatNativeAmount(tx.value, network, t),
         gasUsed: receipt ? receipt.gasUsed.toString() : "N/A",
         blockNumber: Number(tx.blockNumber ?? 0),
       });
@@ -291,10 +296,10 @@ export default function TxDecoderTool() {
         setDecodedEvents(events);
       }
 
-      toast.success("[DECODE_OK] 交易解码成功");
+      toast.success(t("[DECODE_OK] 交易解码成功"));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "未知错误";
-      toast.error("[DECODE_FAILED] 解码失败: " + message);
+      const message = error instanceof Error ? t(error.message) : t("未知错误");
+      toast.error(t("[DECODE_FAILED] 解码失败: ") + message);
     } finally {
       setLoading(false);
     }
@@ -321,15 +326,15 @@ export default function TxDecoderTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="交易解码"
-        subtitle="使用所选 ABI 解码 calldata 或交易哈希"
+        title={t("交易解码")}
+        subtitle={t("使用所选 ABI 解码 calldata 或交易哈希")}
       />
 
       <div className="terminal-panel-body space-y-4">
         <div className="border border-[var(--terminal-separator)]">
           <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
             <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [MODE]
+              {t("[MODE]")}
             </p>
           </div>
           <div className="p-3 flex gap-1 bg-[var(--terminal-fill)]">
@@ -363,14 +368,14 @@ export default function TxDecoderTool() {
               }}
             >
               <FileSearch size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-              TX_HASH
+              {t("TX_HASH")}
             </button>
           </div>
         </div>
 
         <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 space-y-3">
           <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-            [PAYLOAD]
+            {t("[PAYLOAD]")}
           </p>
           {mode === "calldata" ? (
             <div>
@@ -390,7 +395,7 @@ export default function TxDecoderTool() {
           ) : (
             <div>
               <label className="block text-[12px] font-medium text-[var(--terminal-text-secondary)] mb-1.5">
-                Transaction Hash
+                {t("Transaction Hash")}
               </label>
               <div className="terminal-prompt-wrap">
                 <input
@@ -410,7 +415,7 @@ export default function TxDecoderTool() {
         <div className="border border-[var(--terminal-separator)]">
           <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
             <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [ABI_SOURCE]
+              {t("[ABI_SOURCE]")}
             </p>
           </div>
           <div className="p-3 space-y-3">
@@ -424,7 +429,7 @@ export default function TxDecoderTool() {
                 onClick={() => setAbiSource("saved")}
               >
                 <Database size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-                SAVED
+                {t("SAVED")}
               </button>
               <button
                 className={`flex-1 py-2 text-[11px] font-bold tracking-[0.08em] uppercase border transition-colors cursor-pointer ${
@@ -435,7 +440,7 @@ export default function TxDecoderTool() {
                 onClick={() => setAbiSource("manual")}
               >
                 <ClipboardPaste size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-                MANUAL
+                {t("MANUAL")}
               </button>
             </div>
 
@@ -447,7 +452,7 @@ export default function TxDecoderTool() {
                 }
                 className="terminal-input cursor-pointer text-[13px]"
               >
-                <option value="">Select contract...</option>
+                <option value="">{t("Select contract...")}</option>
                 {savedContracts.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.address.slice(0, 6)}...{c.address.slice(-4)})
@@ -459,7 +464,7 @@ export default function TxDecoderTool() {
                 value={manualAbi}
                 onChange={(e) => setManualAbi(e.target.value)}
                 className="terminal-input font-mono text-[13px] resize-none"
-                placeholder="Paste ABI JSON array..."
+                placeholder={t("Paste ABI JSON array...")}
                 rows={6}
                 autoComplete="off"
                 spellCheck={false}
@@ -479,10 +484,10 @@ export default function TxDecoderTool() {
             ) : (
               <ArrowRightLeft size={14} aria-hidden="true" />
             )}
-            <span>{loading ? "DECODING..." : "DECODE"}</span>
+            <span>{loading ? t("DECODING...") : t("DECODE")}</span>
           </button>
           <button className="terminal-btn terminal-btn-secondary" onClick={handleClear}>
-            CLEAR
+            {t("CLEAR")}
           </button>
         </div>
 
@@ -493,15 +498,15 @@ export default function TxDecoderTool() {
                 <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center gap-2">
                   <ScrollText size={14} className="text-[var(--terminal-blue)]" aria-hidden="true" />
                   <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                    [TRANSACTION_INFO]
+                    {t("[TRANSACTION_INFO]")}
                   </span>
                 </div>
                 <div className="p-3 space-y-0">
-                  <InfoRow label="From" value={txInfo.from} />
-                  <InfoRow label="To" value={txInfo.to} />
-                  <InfoRow label="Value" value={txInfo.value} />
-                  <InfoRow label="Gas Used" value={txInfo.gasUsed} />
-                  <InfoRow label="Block" value={txInfo.blockNumber.toString()} />
+                  <InfoRow label={t("From")} value={txInfo.from} />
+                  <InfoRow label={t("To")} value={txInfo.to} />
+                  <InfoRow label={t("Value")} value={txInfo.value} />
+                  <InfoRow label={t("Gas Used")} value={txInfo.gasUsed} />
+                  <InfoRow label={t("Block")} value={txInfo.blockNumber.toString()} />
                 </div>
               </div>
             )}
@@ -511,7 +516,7 @@ export default function TxDecoderTool() {
                 <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center gap-2">
                   <FileSearch size={14} className="text-[var(--terminal-green)]" aria-hidden="true" />
                   <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                    [FUNCTION_CALL]
+                    {t("[FUNCTION_CALL]")}
                   </span>
                 </div>
                 <div className="p-3">
@@ -521,8 +526,8 @@ export default function TxDecoderTool() {
                     </span>
                     <code
                       className="text-[12px] font-mono text-[var(--terminal-text-secondary)] bg-[var(--terminal-card)] border border-[var(--terminal-separator)] px-2 py-1 cursor-pointer hover:text-[var(--terminal-blue)] transition-colors"
-                      onClick={() => copyToClipboard(decodedFunction.selector)}
-                      title="点击复制选择器"
+                      onClick={() => copyToClipboard(t, decodedFunction.selector)}
+                      title={t("点击复制选择器")}
                     >
                       {decodedFunction.selector}
                     </code>
@@ -535,7 +540,7 @@ export default function TxDecoderTool() {
             {txInfo && !decodedFunction && (
               <div className="p-4 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]">
                 <p className="text-[13px] text-[var(--terminal-text-secondary)]">
-                  未在当前 ABI 中匹配到函数选择器。
+                  {t("未在当前 ABI 中匹配到函数选择器。")}
                 </p>
               </div>
             )}
@@ -545,7 +550,7 @@ export default function TxDecoderTool() {
                 <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center gap-2">
                   <ScrollText size={14} className="text-[var(--terminal-purple)]" aria-hidden="true" />
                   <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                    [DECODED_EVENTS] ({decodedEvents.length})
+                    {t("[DECODED_EVENTS]")} ({decodedEvents.length})
                   </span>
                 </div>
                 <div className="p-3 space-y-3">
@@ -562,7 +567,7 @@ export default function TxDecoderTool() {
                             color: "var(--terminal-green)",
                           }}
                         >
-                          EVENT
+                          {t("EVENT")}
                         </span>
                         <span className="text-[14px] font-mono font-medium text-[var(--terminal-text)]">
                           {event.name}
@@ -578,7 +583,7 @@ export default function TxDecoderTool() {
             {txInfo && decodedEvents.length === 0 && (
               <div className="p-4 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]">
                 <p className="text-[13px] text-[var(--terminal-text-secondary)]">
-                  未解析到可匹配的事件日志。
+                  {t("未解析到可匹配的事件日志。")}
                 </p>
               </div>
             )}

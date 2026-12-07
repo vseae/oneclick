@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useAccount } from "wagmi";
@@ -25,6 +26,7 @@ function getContractTargetKey(contract: ContractRecord) {
 }
 
 export default function Home() {
+  const { t } = useLanguage();
   const { isConnected, chainId: accountChainId } = useAccount();
   const walletChainId = isConnected ? accountChainId : undefined;
   const [catalogChainId, setCatalogChainId] = useState<number>();
@@ -50,9 +52,9 @@ export default function Home() {
 
   useEffect(() => {
     if (contractsError) {
-      toast.error("获取合约失败");
+      toast.error(t("获取合约失败"));
     }
-  }, [contractsError]);
+  }, [contractsError, t]);
 
   const contractById = useMemo(
     () => new Map(contracts.map((contract) => [contract.id, contract])),
@@ -147,14 +149,14 @@ export default function Home() {
             {!visibleCurrentContract && (
               <section className="terminal-card" aria-labelledby="contract-workspace-title">
                 <div className="terminal-panel-header">
-                  <h2 id="contract-workspace-title" className="terminal-section-title">合约交互</h2>
+                  <h2 id="contract-workspace-title" className="terminal-section-title">{t("合约交互")}</h2>
                 </div>
                 <div className="flex min-h-56 flex-col items-center justify-center px-5 py-12 text-center md:min-h-72">
                   <div className="mb-4 grid size-12 place-items-center rounded-xl bg-[var(--terminal-fill-strong)] text-[var(--terminal-text-secondary)]">
                     <FileCode2 size={23} strokeWidth={1.7} aria-hidden="true" />
                   </div>
-                  <h3 className="text-base font-semibold">选择一个合约</h3>
-                  <p className="mt-1.5 text-[13px] text-[var(--terminal-text-secondary)]">从合约目录打开合约，查看并调用它的函数。</p>
+                  <h3 className="text-base font-semibold">{t("选择一个合约")}</h3>
+                  <p className="mt-1.5 text-[13px] text-[var(--terminal-text-secondary)]">{t("从合约目录打开合约，查看并调用它的函数。")}</p>
                 </div>
               </section>
             )}

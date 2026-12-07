@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useMemo, useState } from "react";
 import { useSpring, animated } from "react-spring";
 import ConvertField from "@/components/tools/ConvertField";
@@ -32,6 +33,7 @@ function parseDecimals(input: string): number | null {
  * arbitrary `decimals` value (ERC-20 `decimals()`, or fixed point wad/ray/rad).
  */
 export default function TokenUnitConverter() {
+  const { t } = useLanguage();
   const [decimalsInput, setDecimalsInput] = useState(DEFAULT_DECIMALS);
   const [activeField, setActiveField] = useState<Field>("unit");
   const [draft, setDraft] = useState(DEFAULT_VALUE);
@@ -44,12 +46,12 @@ export default function TokenUnitConverter() {
 
   const decimals = parseDecimals(decimalsInput);
   const decimalsError =
-    decimalsInput.trim() && decimals === null ? "decimals 必须是 0–255 的整数" : null;
+    decimalsInput.trim() && decimals === null ? t("decimals 必须是 0–255 的整数") : null;
 
   const parsed = useMemo(() => {
     if (decimals === null || !draft.trim()) return null;
-    return parseAmount(draft, activeField === "unit" ? decimals : 0);
-  }, [decimals, draft, activeField]);
+    return parseAmount(draft, activeField === "unit" ? decimals : 0, t);
+  }, [decimals, draft, activeField, t]);
 
   const base = parsed?.ok ? parsed.value : null;
   const activeError = parsed && !parsed.ok ? parsed.error : null;
@@ -83,8 +85,8 @@ export default function TokenUnitConverter() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="代币单位换算"
-        subtitle="按任意 decimals 在代币数量与最小单位之间互转"
+        title={t("代币单位换算")}
+        subtitle={t("按任意 decimals 在代币数量与最小单位之间互转")}
       />
 
       <div className="terminal-panel-body space-y-3">
@@ -94,11 +96,10 @@ export default function TokenUnitConverter() {
               htmlFor="token-decimals"
               className="text-[10px] font-bold tracking-[0.08em] text-[var(--terminal-text-secondary)] uppercase"
             >
-              Decimals
+              {t("Decimals")}
             </label>
             <span className="text-[10px] text-[var(--terminal-text-secondary)]">
-              1 Units = 10{toSuperscript(decimals ?? 0)} Base
-            </span>
+              1 Units = 10{toSuperscript(decimals ?? 0)} {t("Base")}</span>
           </div>
 
           <input
@@ -140,7 +141,7 @@ export default function TokenUnitConverter() {
         </div>
 
         <ConvertField
-          label="Units"
+          label={t("Units")}
           exponent={decimals ?? undefined}
           value={unitDisplay}
           onChange={(next) => {
@@ -150,12 +151,12 @@ export default function TokenUnitConverter() {
           onFocus={() => focusField("unit")}
           active={activeField === "unit"}
           error={activeField === "unit" ? activeError : null}
-          hint="人类可读的数量，例如 1.5"
+          hint={t("人类可读的数量，例如 1.5")}
           inputMode="decimal"
         />
 
         <ConvertField
-          label="Base"
+          label={t("Base")}
           exponent={0}
           value={baseDisplay}
           onChange={(next) => {
@@ -165,13 +166,13 @@ export default function TokenUnitConverter() {
           onFocus={() => focusField("base")}
           active={activeField === "base"}
           error={activeField === "base" ? activeError : null}
-          hint="最小单位整数，例如转账时实际写入的数额"
+          hint={t("最小单位整数，例如转账时实际写入的数额")}
           inputMode="numeric"
         />
 
         <p className="border-t border-[var(--terminal-separator)] pt-3 text-[10px] leading-snug text-[var(--terminal-text-secondary)]">
-          decimals 来自代币合约的 <code className="font-mono text-[var(--terminal-text)]">decimals()</code>
-          ；USDC 为 6，原生 ETH 为 18，wad/ray/rad 分别为 18/27/45。
+          {t("decimals 来自代币合约的")} <code className="font-mono text-[var(--terminal-text)]">decimals()</code>
+          {t("；USDC 为 6，原生 ETH 为 18，wad/ray/rad 分别为 18/27/45。")}
         </p>
       </div>
     </animated.div>

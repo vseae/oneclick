@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 interface ConfirmDialogProps {
@@ -17,12 +18,13 @@ export default function ConfirmDialog({
   isOpen,
   title,
   message,
-  confirmText = "确认",
-  cancelText = "取消",
+  confirmText,
+  cancelText,
   onConfirm,
   onCancel,
   type = "warning",
 }: ConfirmDialogProps) {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   const icon = type === "danger" ? "[!]" : type === "warning" ? "[?]" : "[i]";
@@ -51,10 +53,10 @@ export default function ConfirmDialog({
 
         <div className="flex gap-3">
           <button type="button" onClick={onCancel} className="terminal-btn terminal-btn-secondary flex-1">
-            {cancelText}
+            {cancelText ?? t("取消")}
           </button>
           <button type="button" onClick={onConfirm} className={`terminal-btn flex-1 ${confirmClass}`}>
-            {confirmText}
+            {confirmText ?? t("确认")}
           </button>
         </div>
       </DialogContent>

@@ -13,7 +13,7 @@ const moveContractSchema = z.union([
 ]);
 
 export function assertDirectoryInput(value: unknown) {
-  const result = directoryInputSchema.safeParse(value);
+  const result = directoryInputSchema.safeParse(value, { error: () => "目录参数无效" });
   if (!result.success) throw new Error(result.error.issues[0]?.message ?? "目录参数无效");
   return result.data;
 }

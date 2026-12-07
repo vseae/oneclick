@@ -1,3 +1,4 @@
+import { sourceText, type Translate } from "./i18n/translate";
 import { decodeAbiParameters, decodeEventLog, encodeAbiParameters, keccak256, toBytes, type Abi, type AbiEvent, type AbiParameter, type Hex } from "viem";
 import { abiSelector, abiSignature, normalizeAbi, parameterType, parseParameter } from "./abi";
 import { formatResult } from "./contract-utils";
@@ -60,7 +61,7 @@ const MAX_LAYOUT_COMBINATIONS = 4096;
 export function normalizeRawLogInput(input: {
   topics: Array<string | null | undefined>;
   data?: string | null;
-}): RawEventLog {
+}, t: Translate = sourceText): RawEventLog {
   const topics = input.topics.map((topic) => normalizeHexField(topic));
 
   while (topics.length > 0 && topics[topics.length - 1] === "") {
@@ -68,23 +69,23 @@ export function normalizeRawLogInput(input: {
   }
 
   if (topics.length === 0) {
-    throw new Error("至少需要填写 TOPIC_0（事件签名哈希）");
+    throw new Error(t("至少需要填写 TOPIC_0（事件签名哈希）"));
   }
   if (topics.length > MAX_EVENT_TOPICS) {
-    throw new Error(`一条日志最多包含 ${MAX_EVENT_TOPICS} 个 Topic`);
+    throw new Error(t("一条日志最多包含 {0} 个 Topic", MAX_EVENT_TOPICS));
   }
   if (topics.some((topic) => topic === "")) {
-    throw new Error("Topic 需要从 TOPIC_0 开始连续填写，不能留空中间项");
+    throw new Error(t("Topic 需要从 TOPIC_0 开始连续填写，不能留空中间项"));
   }
   topics.forEach((topic, index) => {
     if (!TOPIC_PATTERN.test(topic)) {
-      throw new Error(`TOPIC_${index} 必须是 0x 开头的 32 字节十六进制字符串`);
+      throw new Error(t("TOPIC_{0} 必须是 0x 开头的 32 字节十六进制字符串", index));
     }
   });
 
   const data = normalizeHexField(input.data) || "0x";
   if (!DATA_PATTERN.test(data)) {
-    throw new Error("DATA 必须是 0x 开头的偶数位十六进制字符串");
+    throw new Error(t("DATA 必须是 0x 开头的偶数位十六进制字符串"));
   }
 
   return { topics, data };

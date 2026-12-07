@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search } from "lucide-react";
@@ -20,6 +21,7 @@ function FacetResult({ address, name, selectors, facet, diamond }: {
   facet?: ContractRecord;
   diamond: ContractRecord;
 }) {
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const facetName = name ?? facet?.name;
 
@@ -35,7 +37,7 @@ function FacetResult({ address, name, selectors, facet, diamond }: {
           {facetName && <span className="block break-all text-sm font-medium">{facetName}</span>}
           <code className="block break-all text-xs">{address}</code>
         </span>
-        <span className="shrink-0 text-xs text-[var(--terminal-text-secondary)]">{selectors.length} 个方法</span>
+        <span className="shrink-0 text-xs text-[var(--terminal-text-secondary)]">{selectors.length} {t("个方法")}</span>
       </summary>
       {expanded && selectors.length > 0 && (
         <div className="border-t border-[var(--terminal-separator)] px-3">
@@ -44,7 +46,7 @@ function FacetResult({ address, name, selectors, facet, diamond }: {
               <li key={selector} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-xs">
                 <code className="min-w-0 break-all">{selector}</code>
                 <span className="min-w-0 break-all text-[var(--terminal-text-secondary)]">
-                  {signature ? <code>{signature}</code> : "本地 ABI 未匹配"}
+                  {signature ? <code>{signature}</code> : t("本地 ABI 未匹配")}
                 </span>
               </li>
             ))}
@@ -56,6 +58,7 @@ function FacetResult({ address, name, selectors, facet, diamond }: {
 }
 
 export default function DiamondTool() {
+  const { t } = useLanguage();
   const currentChainId = useChainId();
   const [chainId, setChainId] = useState<number>(currentChainId);
   const chain = chains.find((item) => item.id === chainId) ?? chains[0];
@@ -96,12 +99,11 @@ export default function DiamondTool() {
 
   return (
     <div className="terminal-card">
-      <ToolHeader title="Diamond 解析" subtitle="查询 ERC‑2535 Diamond 的 Facet 地址与方法" />
+      <ToolHeader title={t("Diamond 解析")} subtitle={t("查询 ERC‑2535 Diamond 的 Facet 地址与方法")} />
       <div className="terminal-panel-body space-y-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
           <label className="grid gap-1.5 text-xs">
-            网络
-            <select
+            {t("网络")}<select
               className="terminal-input"
               value={chain.id}
               onChange={(event) => {
@@ -119,17 +121,16 @@ export default function DiamondTool() {
             onClick={() => void detection.refetch()}
           >
             <Search size={14} aria-hidden="true" />
-            {detection.isFetching ? "检测中…" : "重新检测"}
+            {detection.isFetching ? t("检测中…") : t("重新检测")}
           </button>
           <label className="col-span-2 grid gap-1.5 text-xs">
-            本地 Diamond 合约
-            <select
+            {t("本地 Diamond 合约")}<select
               className="terminal-input"
               value={diamond ? selectedAddress : ""}
               disabled={!diamonds.length}
               onChange={(event) => setSelectedAddress(event.target.value)}
             >
-              <option value="">请选择 Diamond 合约</option>
+              <option value="">{t("请选择 Diamond 合约")}</option>
               {diamonds.map(({ id, name, address }) => (
                 <option key={id} value={address.toLowerCase()}>{name} · {address}</option>
               ))}
@@ -137,22 +138,21 @@ export default function DiamondTool() {
           </label>
         </div>
 
-        {isCatalogPending && <p role="status" className="text-xs">正在读取本地合约…</p>}
-        {isCatalogError && <p role="alert" className="text-xs text-[var(--terminal-red)]">无法读取本地合约目录</p>}
-        {detection.isError && <p role="alert" className="text-xs text-[var(--terminal-red)]">网络检测失败，请重试</p>}
-        {failures > 0 && <p role="status" className="text-xs">{failures} 个合约检测失败，可以重新检测</p>}
-        {!isCatalogPending && !isCatalogError && !addresses.length && <p className="text-xs">当前网络还没有已导入的合约</p>}
+        {isCatalogPending && <p role="status" className="text-xs">{t("正在读取本地合约…")}</p>}
+        {isCatalogError && <p role="alert" className="text-xs text-[var(--terminal-red)]">{t("无法读取本地合约目录")}</p>}
+        {detection.isError && <p role="alert" className="text-xs text-[var(--terminal-red)]">{t("网络检测失败，请重试")}</p>}
+        {failures > 0 && <p role="status" className="text-xs">{failures} {t("个合约检测失败，可以重新检测")}</p>}
+        {!isCatalogPending && !isCatalogError && !addresses.length && <p className="text-xs">{t("当前网络还没有已导入的合约")}</p>}
         {detection.isSuccess && !detection.isFetching && !diamonds.length && failures < addresses.length && (
-          <p className="text-xs">当前网络的本地合约中未识别到 Diamond</p>
+          <p className="text-xs">{t("当前网络的本地合约中未识别到 Diamond")}</p>
         )}
         {diamond && facets && facetNames.isPending && (
-          <p role="status" className="text-xs text-[var(--terminal-text-secondary)]">正在从 Etherscan 获取 Facet 名称…</p>
+          <p role="status" className="text-xs text-[var(--terminal-text-secondary)]">{t("正在从 Etherscan 获取 Facet 名称…")}</p>
         )}
         {diamond && facets && !facetNames.isPending && (
-          <section key={diamond.id} className="space-y-2" aria-label="Facet 解析结果">
+          <section key={diamond.id} className="space-y-2" aria-label={t("Facet 解析结果")}>
             <p role="status" className="text-xs text-[var(--terminal-text-secondary)]">
-              {facets.length} 个 Facet · {facets.reduce((total, facet) => total + facet.functionSelectors.length, 0)} 个方法
-            </p>
+              {facets.length} {t("个 Facet ·")} {facets.reduce((total, facet) => total + facet.functionSelectors.length, 0)} {t("个方法")}</p>
             {facets.map(({ facetAddress, functionSelectors }) => (
               <FacetResult
                 key={facetAddress}

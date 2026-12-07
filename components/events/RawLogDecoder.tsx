@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useRef, useState } from "react";
 import type { Abi } from "viem";
 import { useAccount } from "wagmi";
@@ -67,8 +69,8 @@ function segmentClass(active: boolean): string {
   }`;
 }
 
-function sourceErrorLabel(source: SignatureLookupError["source"]): string {
-  if (source === "local") return "本地 ABI";
+function sourceErrorLabel(t: Translate, source: SignatureLookupError["source"]): string {
+  if (source === "local") return t("本地 ABI");
   if (source === "4byte") return "4byte.directory";
   return "4byte.sourcify.dev";
 }
@@ -94,6 +96,7 @@ function uniqueCandidates(candidates: SignatureCandidate[]): SignatureCandidate[
 }
 
 function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
+  const { t } = useLanguage();
   const meta = SOURCE_META[event.source];
 
   return (
@@ -112,10 +115,10 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
         <button
           type="button"
           className="terminal-btn terminal-btn-secondary ml-auto h-7 shrink-0 px-2 text-[11px]"
-          onClick={() => copyToClipboard(event.fullSignature)}
+          onClick={() => copyToClipboard(t, event.fullSignature)}
         >
           <Copy size={11} aria-hidden="true" />
-          <span>签名</span>
+          <span>{t("签名")}</span>
         </button>
       </div>
 
@@ -132,11 +135,10 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
                 : "text-[var(--terminal-text-secondary)]"
             }`}
           >
-            indexed 参数位置由 Topic 数量推断
-            {event.layoutAmbiguous
-              ? "，且存在多种可解码布局；当前展示按“indexed 参数靠前”推断的一种，参数顺序可能错位。"
+            {t("indexed 参数位置由 Topic 数量推断")}{event.layoutAmbiguous
+              ? t("，且存在多种可解码布局；当前展示按“indexed 参数靠前”推断的一种，参数顺序可能错位。")
               : "。"}
-            如需精确结果请使用 ABI 模式。
+            {t("如需精确结果请使用 ABI 模式。")}
           </p>
         )}
 
@@ -144,9 +146,9 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className="bg-[var(--terminal-fill)]">
-                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">参数名</th>
-                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">类型</th>
-                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">值</th>
+                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("参数名")}</th>
+                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("类型")}</th>
+                <th className="px-3 py-2 text-left text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("值")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--terminal-separator)]">
@@ -169,8 +171,8 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
                     )}
                     <button
                       type="button"
-                      onClick={() => copyToClipboard(param.value)}
-                      data-tooltip="复制参数值"
+                      onClick={() => copyToClipboard(t, param.value)}
+                      data-tooltip={t("复制参数值")}
                       className="cursor-pointer break-all text-left transition-colors hover:text-[var(--terminal-blue)]"
                     >
                       {param.value}
@@ -181,7 +183,7 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
               {event.params.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-3 py-4 text-center text-[var(--terminal-text-secondary)]">
-                    该事件无参数
+                    {t("该事件无参数")}
                   </td>
                 </tr>
               )}
@@ -194,6 +196,7 @@ function DecodedEventCard({ event }: { event: DecodedRawEvent }) {
 }
 
 export default function RawLogDecoder() {
+  const { t } = useLanguage();
   const { chainId } = useAccount();
   const { data: contracts, isPending: contractsLoading } = useContracts(chainId);
   const savedContracts = contracts ?? [];
@@ -261,7 +264,7 @@ export default function RawLogDecoder() {
       const contract =
         selectedContractId === "" ? undefined : savedContracts.find((item) => item.id === selectedContractId);
       if (!contract) {
-        toast.error("[INPUT_REQUIRED] 请选择一个已保存的合约");
+        toast.error(t("[INPUT_REQUIRED] 请选择一个已保存的合约"));
         return null;
       }
       return contract.abi;
@@ -269,13 +272,13 @@ export default function RawLogDecoder() {
 
     const trimmed = manualAbi.trim();
     if (!trimmed) {
-      toast.error("[INPUT_REQUIRED] 请输入 ABI JSON");
+      toast.error(t("[INPUT_REQUIRED] 请输入 ABI JSON"));
       return null;
     }
     try {
       return JSON.parse(trimmed) as Abi;
     } catch {
-      toast.error("[INVALID_INPUT] ABI JSON 格式无效");
+      toast.error(t("[INVALID_INPUT] ABI JSON 格式无效"));
       return null;
     }
   };
@@ -320,17 +323,17 @@ export default function RawLogDecoder() {
         results.length > 0
           ? null
           : candidates.length === 0
-            ? "未找到与该 Topic0 匹配的事件签名，请检查 Topic 或改用 ABI 模式"
-            : "候选事件签名均无法解码该日志：Topic 数量与参数不匹配，或 DATA 不属于这些事件",
+            ? t("未找到与该 Topic0 匹配的事件签名，请检查 Topic 或改用 ABI 模式")
+            : t("候选事件签名均无法解码该日志：Topic 数量与参数不匹配，或 DATA 不属于这些事件"),
     };
   };
 
   const handleDecode = async () => {
     let log: RawEventLog;
     try {
-      log = normalizeRawLogInput({ topics, data });
+      log = normalizeRawLogInput({ topics, data }, t);
     } catch (decodeError) {
-      const message = decodeError instanceof Error ? decodeError.message : String(decodeError);
+      const message = decodeError instanceof Error ? t(decodeError.message) : String(decodeError);
       cancelPendingDecode();
       resetResults();
       toast.error(`[INVALID_INPUT] ${message}`);
@@ -345,7 +348,7 @@ export default function RawLogDecoder() {
     if (signatureSource === "abi") {
       const abi = resolveAbi();
       if (!abi) {
-        setError("请先提供可用的 ABI");
+        setError(t("请先提供可用的 ABI"));
         return;
       }
 
@@ -353,9 +356,9 @@ export default function RawLogDecoder() {
       try {
         const decoded = decodeRawLogWithAbi(abi, log);
         setResults([decoded]);
-        toast.success(`[DECODE_OK] 事件 ${decoded.name} 解码成功`);
+        toast.success(t("[DECODE_OK] 事件 {0} 解码成功", decoded.name));
       } catch (decodeError) {
-        const message = decodeError instanceof Error ? decodeError.message : String(decodeError);
+        const message = decodeError instanceof Error ? t(decodeError.message) : String(decodeError);
         setError(message);
         toast.error(`[DECODE_MISS] ${message}`);
       } finally {
@@ -379,13 +382,13 @@ export default function RawLogDecoder() {
         setError(outcome.error);
         toast.error(`[DECODE_MISS] ${outcome.error}`);
       } else if (outcome.local) {
-        toast.success(`[DECODE_OK] 通过本地 ABI 命中 ${outcome.results.length} 个事件`);
+        toast.success(t("[DECODE_OK] 通过本地 ABI 命中 {0} 个事件", outcome.results.length));
       } else {
-        toast.success(`[DECODE_OK] 找到 ${outcome.results.length} 种可行解码`);
+        toast.success(t("[DECODE_OK] 找到 {0} 种可行解码", outcome.results.length));
       }
     } catch (decodeError) {
       if (requestIdRef.current !== requestId) return;
-      const message = decodeError instanceof Error ? decodeError.message : String(decodeError);
+      const message = decodeError instanceof Error ? t(decodeError.message) : String(decodeError);
       setError(message);
       toast.error(`[DECODE_FAILED] ${message}`);
     } finally {
@@ -409,7 +412,7 @@ export default function RawLogDecoder() {
   return (
     <div className="space-y-4">
       <div className="space-y-3 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3">
-        <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">[RAW_LOG_INPUT]</p>
+        <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">{t("[RAW_LOG_INPUT]")}</p>
 
         <div className="space-y-2">
           {topics.map((topic, index) => (
@@ -419,7 +422,7 @@ export default function RawLogDecoder() {
                 className="mb-1.5 block text-[12px] font-medium text-[var(--terminal-text-secondary)]"
               >
                 TOPIC_{index}
-                {index === 0 ? " · 事件签名哈希" : " · 索引参数哈希（可选）"}
+                {index === 0 ? t(" · 事件签名哈希") : t(" · 索引参数哈希（可选）")}
               </label>
               <input
                 id={`raw-log-topic-${index}`}
@@ -441,7 +444,7 @@ export default function RawLogDecoder() {
             htmlFor="raw-log-data"
             className="mb-1.5 block text-[12px] font-medium text-[var(--terminal-text-secondary)]"
           >
-            DATA · 非 indexed 参数编码
+            {t("DATA · 非 indexed 参数编码")}
           </label>
           <textarea
             id="raw-log-data"
@@ -460,7 +463,7 @@ export default function RawLogDecoder() {
       <div className="border border-[var(--terminal-separator)]">
         <div className="border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] px-3 py-2">
           <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-            [SIGNATURE_SOURCE]
+            {t("[SIGNATURE_SOURCE]")}
           </p>
         </div>
         <div className="space-y-3 p-3">
@@ -472,7 +475,7 @@ export default function RawLogDecoder() {
               onClick={() => changeSignatureSource("4bytes")}
             >
               <Fingerprint size={13} aria-hidden="true" />
-              4_BYTES
+              {t("4 字节 / Topic 反查")}
             </button>
             <button
               type="button"
@@ -487,14 +490,12 @@ export default function RawLogDecoder() {
 
           {signatureSource === "4bytes" ? (
             <p className="text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-              通过 Topic0 反查事件签名。已导入合约会优先使用本地 ABI 精确解码；否则用 4byte.directory /
-              Sourcify 的候选签名，并按 Topic 数量推断 indexed 参数位置。
-              {!chainId && " 当前未连接钱包，仅查询远端签名库。"}
+              {t("通过 Topic0 反查事件签名。已导入合约会优先使用本地 ABI 精确解码；否则用 4byte.directory / Sourcify 的候选签名，并按 Topic 数量推断 indexed 参数位置。")}{!chainId && t(" 当前未连接钱包，仅查询远端签名库。")}
             </p>
           ) : (
             <>
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [ABI_SOURCE]
+                {t("[ABI_SOURCE]")}
               </p>
               <div className="flex gap-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-1">
                 <button
@@ -504,7 +505,7 @@ export default function RawLogDecoder() {
                   onClick={() => changeAbiSource("saved")}
                 >
                   <Database size={13} aria-hidden="true" />
-                  SAVED
+                  {t("SAVED")}
                 </button>
                 <button
                   type="button"
@@ -513,7 +514,7 @@ export default function RawLogDecoder() {
                   onClick={() => changeAbiSource("manual")}
                 >
                   <Edit3 size={13} aria-hidden="true" />
-                  MANUAL
+                  {t("MANUAL")}
                 </button>
               </div>
 
@@ -523,7 +524,7 @@ export default function RawLogDecoder() {
                     htmlFor="raw-log-contract-select"
                     className="mb-1.5 block text-[12px] font-medium text-[var(--terminal-text-secondary)]"
                   >
-                    Select Contract ABI
+                    {t("Select Contract ABI")}
                   </label>
                   <select
                     id="raw-log-contract-select"
@@ -536,7 +537,7 @@ export default function RawLogDecoder() {
                     disabled={contractsLoading}
                   >
                     <option value="">
-                      {contractsLoading && chainId ? "Loading..." : "Select contract..."}
+                      {contractsLoading && chainId ? "Loading..." : t("Select contract...")}
                     </option>
                     {savedContracts.map((contract) => (
                       <option key={contract.id} value={contract.id}>
@@ -560,7 +561,7 @@ export default function RawLogDecoder() {
                     onChange={(event) => setManualAbi(event.target.value)}
                     className="terminal-input font-mono text-[13px] resize-none"
                     rows={6}
-                    placeholder="Paste ABI JSON array..."
+                    placeholder={t("Paste ABI JSON array...")}
                     autoComplete="off"
                     spellCheck={false}
                   />
@@ -583,10 +584,10 @@ export default function RawLogDecoder() {
           ) : (
             <FileSearch size={14} aria-hidden="true" />
           )}
-          <span>{loading ? "DECODING..." : "DECODE_LOG"}</span>
+          <span>{loading ? t("DECODING...") : t("DECODE_LOG")}</span>
         </button>
         <button type="button" className="terminal-btn terminal-btn-secondary" onClick={handleClear} disabled={loading}>
-          CLEAR
+          {t("CLEAR")}
         </button>
       </div>
 
@@ -605,13 +606,13 @@ export default function RawLogDecoder() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] px-3 py-2">
                 <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                  [DECODED_EVENTS]
+                  {t("[DECODED_EVENTS]")}
                 </span>
                 <span className="terminal-chip">{results.length}</span>
               </div>
               {results.length > 1 && (
                 <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                  多个候选签名都能解码同一条日志，请结合合约地址与事件语义判断；使用 ABI 模式可获得唯一结果。
+                  {t("多个候选签名都能解码同一条日志，请结合合约地址与事件语义判断；使用 ABI 模式可获得唯一结果。")}
                 </p>
               )}
               {results.map((event, index) => (
@@ -623,19 +624,19 @@ export default function RawLogDecoder() {
           {loading && results.length === 0 && (
             <div className="flex items-center gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-4 text-[13px] text-[var(--terminal-text-secondary)]">
               <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--terminal-separator)] border-t-[var(--terminal-blue)]" />
-              {signatureSource === "4bytes" ? "[QUERYING] 正在反查事件签名…" : "[DECODING] 正在解码…"}
+              {signatureSource === "4bytes" ? t("[QUERYING] 正在反查事件签名…") : t("[DECODING] 正在解码…")}
             </div>
           )}
 
           {!loading && results.length === 0 && !error && (
             <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-4 text-[13px] text-[var(--terminal-text-secondary)]">
-              [EMPTY_RESULT] 未找到可解码的事件。
+              {t("[EMPTY_RESULT] 未找到可解码的事件。")}
             </div>
           )}
 
           {signatureSource === "4bytes" && !loading && unresolvedCandidates > 0 && (
             <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-              另有 {unresolvedCandidates} 个候选签名未尝试或未能解码。
+              {t("另有")} {unresolvedCandidates} {t("个候选签名未尝试或未能解码。")}
             </p>
           )}
 
@@ -643,7 +644,7 @@ export default function RawLogDecoder() {
             <div className="border border-[var(--terminal-separator)]">
               <div className="border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] px-3 py-2">
                 <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                  [CANDIDATE_SIGNATURES] ({signatureCandidates.length})
+                  {t("[CANDIDATE_SIGNATURES] (")}{signatureCandidates.length})
                 </span>
               </div>
               <div className="divide-y divide-[var(--terminal-separator)]">
@@ -653,8 +654,8 @@ export default function RawLogDecoder() {
                     <button
                       type="button"
                       className="terminal-btn terminal-btn-secondary h-7 shrink-0 px-2"
-                      onClick={() => copyToClipboard(signature)}
-                      aria-label={`复制签名 ${signature}`}
+                      onClick={() => copyToClipboard(t, signature)}
+                      aria-label={t("复制签名 {0}", signature)}
                     >
                       <Copy size={11} aria-hidden="true" />
                     </button>
@@ -663,7 +664,7 @@ export default function RawLogDecoder() {
               </div>
               {signatureCandidates.length > MAX_LISTED_CANDIDATES && (
                 <p className="border-t border-[var(--terminal-separator)] px-3 py-2 text-[11px] text-[var(--terminal-text-secondary)]">
-                  另有 {signatureCandidates.length - MAX_LISTED_CANDIDATES} 个候选签名未列出。
+                  {t("另有")} {signatureCandidates.length - MAX_LISTED_CANDIDATES} {t("个候选签名未列出。")}
                 </p>
               )}
             </div>
@@ -673,11 +674,11 @@ export default function RawLogDecoder() {
             <div className="space-y-1 border border-[var(--terminal-orange)]/40 bg-[var(--terminal-orange)]/5 p-3 text-[12px]">
               <div className="flex items-center gap-1.5 text-[var(--terminal-orange)]">
                 <AlertTriangle size={12} aria-hidden="true" />
-                <span className="font-medium">部分签名来源查询失败</span>
+                <span className="font-medium">{t("部分签名来源查询失败")}</span>
               </div>
               {lookupErrors.map((item, index) => (
                 <p key={`lookup-error-${index}`} className="break-all text-[var(--terminal-text-secondary)]">
-                  {sourceErrorLabel(item.source)}: {item.message}
+                  {sourceErrorLabel(t, item.source)}: {item.message}
                 </p>
               ))}
             </div>
@@ -687,7 +688,7 @@ export default function RawLogDecoder() {
             <div className="flex items-center gap-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] px-3 py-2">
               <ScrollText size={14} className="text-[var(--terminal-blue)]" aria-hidden="true" />
               <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [RAW_LOG]
+                {t("[RAW_LOG]")}
               </span>
             </div>
             <div className="space-y-0 p-3">

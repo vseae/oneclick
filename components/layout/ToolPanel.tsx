@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeftRight,
@@ -131,8 +132,8 @@ const directTools = [
 ] as const;
 
 const toolGroups = [
-  { label: "换算与转换", tools: converters },
-  { label: "ABI 与链上数据", tools: directTools },
+  { id: "tool-group-converters", label: "换算与转换", tools: converters },
+  { id: "tool-group-on-chain", label: "ABI 与链上数据", tools: directTools },
 ] as const;
 
 const allTools = [...converters, ...directTools];
@@ -140,6 +141,7 @@ const allTools = [...converters, ...directTools];
 type ToolValue = (typeof allTools)[number]["value"];
 
 export default function ToolPanel() {
+  const { t } = useLanguage();
   const [activeTool, setActiveTool] = useState<ToolValue | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
@@ -178,7 +180,7 @@ export default function ToolPanel() {
         activeRef.current?.scrollIntoView({ block: "start" });
       }
       const backButton = activeRef.current?.querySelector<HTMLButtonElement>(
-        'button[aria-label="返回全部工具"]'
+        '[data-tool-back]'
       );
       (backButton ?? activeRef.current)?.focus({ preventScroll: true });
       return;
@@ -218,7 +220,7 @@ export default function ToolPanel() {
           ref={activeRef}
           id="toolkit"
           role="region"
-          aria-label={active.label}
+          aria-label={t(active.label)}
           tabIndex={-1}
           className={
             expanded
@@ -233,25 +235,33 @@ export default function ToolPanel() {
   }
 
   return (
-    <section id="toolkit" className="terminal-card scroll-mt-20" aria-label="工具面板">
+    <section id="toolkit" className="terminal-card scroll-mt-20" aria-label={t("工具面板")}>
       <div className="terminal-panel-header">
-        <h2 className="terminal-section-title">工具</h2>
+        <h2 className="terminal-section-title">{t("工具")}</h2>
       </div>
 
       <div className="divide-y divide-[var(--terminal-separator)]">
         {toolGroups.map((group) => (
           <Collapsible
-            key={group.label}
-            open={!closedGroups.includes(group.label)}
-            onOpenChange={(open) => setClosedGroups((current) => open ? current.filter((label) => label !== group.label) : [...current, group.label])}
+            key={group.id}
+            open={!closedGroups.includes(group.id)}
+            onOpenChange={(open) => setClosedGroups((current) => open ? current.filter((id) => id !== group.id) : [...current, group.id])}
           >
             <h3>
-              <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[12px] font-semibold text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-text)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]">
+              <CollapsibleTrigger
+                aria-controls={closedGroups.includes(group.id) ? undefined : group.id}
+                className="group flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[12px] font-semibold text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-text)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
+              >
                 <ChevronRight size={14} className="transition-transform group-aria-expanded:rotate-90" aria-hidden="true" />
-                {group.label}
+                {t(group.label)}
               </CollapsibleTrigger>
             </h3>
-            <CollapsibleContent className="grid gap-0.5 px-2 pb-2 sm:grid-cols-2 xl:grid-cols-1">
+            {/* Base UI registers the panel ID after mount. Set it on the server markup too. */}
+            <CollapsibleContent
+              id={group.id}
+              render={<div id={group.id} />}
+              className="grid gap-0.5 px-2 pb-2 sm:grid-cols-2 xl:grid-cols-1"
+            >
               {group.tools.map((tool) => {
                 const Icon = tool.icon;
                 return (
@@ -267,10 +277,10 @@ export default function ToolPanel() {
                     <Icon size={16} strokeWidth={1.75} className="shrink-0 text-[var(--terminal-text-secondary)] group-hover:text-[var(--terminal-blue)]" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] leading-snug font-medium">
-                        {tool.label}
+                        {t(tool.label)}
                       </span>
                       <span className="block text-[11px] leading-snug text-[var(--terminal-text-secondary)]">
-                        {tool.description}
+                        {t(tool.description)}
                       </span>
                     </span>
                     <ChevronRight size={14} className="shrink-0 text-[var(--terminal-text-secondary)] opacity-50 group-hover:opacity-100" aria-hidden="true" />

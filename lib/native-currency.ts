@@ -1,3 +1,4 @@
+import { sourceText, type Translate } from "./i18n/translate";
 import { avalanche, avalancheFuji, exsat, mainnet, monad, monadTestnet, sepolia, sonic } from "viem/chains";
 import { exsatTestnet, sonicTestnet } from "./chains";
 import { formatAmount } from "./convert";
@@ -14,8 +15,8 @@ export function getNativeCurrency(chainId: number | undefined): { name: string; 
   return currency;
 }
 
-export function formatNativeAmount(value: bigint, chainId: number | undefined): string {
+export function formatNativeAmount(value: bigint, chainId: number | undefined, t: Translate = sourceText): string {
   const currency = getNativeCurrency(chainId);
-  if (!currency) return `${value} 最小单位（币种未知）`;
+  if (!currency) return t("{0} 最小单位（币种未知）", value);
   return `${formatAmount(value, currency.decimals)} ${currency.symbol}`;
 }

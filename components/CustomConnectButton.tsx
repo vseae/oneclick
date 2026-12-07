@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { AlertTriangle, ChevronDown, LogOut, Wallet } from "lucide-react";
 
@@ -11,6 +12,7 @@ import { AlertTriangle, ChevronDown, LogOut, Wallet } from "lucide-react";
  */
 
 export default function CustomConnectButton() {
+  const { t } = useLanguage();
   return (
     <ConnectButton.Custom>
       {({
@@ -38,7 +40,7 @@ export default function CustomConnectButton() {
                 className="terminal-btn terminal-btn-primary"
               >
                 <Wallet size={16} aria-hidden="true" />
-                <span>连接钱包</span>
+                <span>{t("连接钱包")}</span>
               </button>
             </div>
           );
@@ -52,7 +54,7 @@ export default function CustomConnectButton() {
               className="terminal-btn border-[var(--terminal-red)] text-[var(--terminal-red)] bg-white/95"
             >
               <AlertTriangle size={15} aria-hidden="true" />
-              <span>网络不受支持</span>
+              <span>{t("网络不受支持")}</span>
             </button>
           );
         }
@@ -63,14 +65,14 @@ export default function CustomConnectButton() {
               type="button"
               onClick={openChainModal}
               className="terminal-btn terminal-btn-secondary min-w-0 !px-2.5"
-              aria-label="切换网络"
+              aria-label={t("切换网络")}
             >
               <span
                 className="size-2 shrink-0 rounded-full bg-[var(--terminal-green)]"
                 aria-hidden="true"
               />
               <span className="hidden truncate sm:inline">
-                {chain.name ?? "未知网络"}
+                {chain.name ?? t("未知网络")}
               </span>
               <ChevronDown
                 size={14}
@@ -83,7 +85,7 @@ export default function CustomConnectButton() {
               type="button"
               onClick={openAccountModal}
               className="terminal-btn terminal-btn-secondary min-w-0 !px-2.5"
-              aria-label="钱包账户"
+              aria-label={t("钱包账户")}
             >
               <span className="truncate font-mono font-normal">
                 {account.displayName}
@@ -100,7 +102,7 @@ export default function CustomConnectButton() {
                 type="button"
                 onClick={openAccountModal}
                 className="side-icon"
-                aria-label="钱包详情或断开连接"
+                aria-label={t("钱包详情或断开连接")}
               >
                 <LogOut size={15} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
               </button>

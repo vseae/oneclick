@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,12 +34,17 @@ import { ActionMenu, ActionsMenu, SortMenu, type ContractMenuAction, type SortBy
 
 const ContractForm = dynamic(() => import("@/components/contracts/ContractForm"), {
   ssr: false,
-  loading: () => (
-    <button type="button" className="terminal-btn terminal-btn-secondary h-8 !px-2.5 !py-0" disabled>
-      <Plus size={14} aria-hidden="true" />添加合约
-    </button>
-  ),
+  loading: ContractFormPlaceholder,
 });
+function ContractFormPlaceholder() {
+  const { t } = useLanguage();
+  return (
+    <button type="button" className="terminal-btn terminal-btn-secondary h-8 !px-2.5 !py-0" disabled>
+      <Plus size={14} aria-hidden="true" />{t("添加合约")}
+    </button>
+  );
+}
+
 const ImportContractsDialog = dynamic(() => import("@/components/contracts/ImportContractsDialog"), { ssr: false });
 const EditContractDialog = dynamic(() => import("@/components/contracts/EditContractDialog"), { ssr: false });
 const SelectorDialog = dynamic(() => import("@/components/contracts/SelectorDialog"), { ssr: false });
@@ -75,11 +82,11 @@ function clampMenuPosition(x: number, y: number, width: number, height: number) 
   };
 }
 
-async function updateAbiFromExplorer({ id, chainId, address }: ContractRecord) {
+async function updateAbiFromExplorer(t: Translate, { id, chainId, address }: ContractRecord) {
   const { contract, implementation } = await lookupContractAbi(chainId, address, AbortSignal.timeout(20_000));
   const match = implementation?.match ?? contract.match;
   if (!match) {
-    if (contract.unavailable || implementation?.unavailable) throw new Error("ABI 查询暂不可用");
+    if (contract.unavailable || implementation?.unavailable) throw new Error(t("ABI 查询暂不可用"));
     return false;
   }
 
@@ -99,6 +106,7 @@ export default function SideNav({
   onDeleteContracts,
   onCatalogChanged,
 }: SideNavProps) {
+  const { t } = useLanguage();
   const hydrated = useHydrated();
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("newest");
@@ -436,9 +444,9 @@ export default function SideNav({
     closeMenu(true);
     try {
       await navigator.clipboard.writeText(typeof abi === "string" ? abi : JSON.stringify(abi ?? [], null, 2));
-      toast.success("已复制到剪贴板");
+      toast.success(t("已复制到剪贴板"));
     } catch {
-      toast.error("复制失败");
+      toast.error(t("复制失败"));
     }
   };
 
@@ -450,17 +458,17 @@ export default function SideNav({
     if (fetchingAbiIds.current.has(id)) return;
 
     fetchingAbiIds.current.add(id);
-    const toastId = toast.loading("正在拉取 ABI…");
+    const toastId = toast.loading(t("正在拉取 ABI…"));
     try {
-      if (!(await updateAbiFromExplorer(contract))) {
-        toast.warning("未找到已验证 ABI", { id: toastId });
+      if (!(await updateAbiFromExplorer(t, contract))) {
+        toast.warning(t("未找到已验证 ABI"), { id: toastId });
         return;
       }
 
       await queryClient.invalidateQueries({ queryKey: contractKeys.byChain(chainId) });
-      toast.success("ABI 已更新", { id: toastId });
+      toast.success(t("ABI 已更新"), { id: toastId });
     } catch (error) {
-      toast.error(error instanceof Error && error.name !== "TimeoutError" ? error.message : "ABI 拉取失败", { id: toastId });
+      toast.error(error instanceof Error && error.name !== "TimeoutError" ? t(error.message) : t("ABI 拉取失败"), { id: toastId });
     } finally {
       fetchingAbiIds.current.delete(id);
     }
@@ -469,19 +477,19 @@ export default function SideNav({
   const fetchAllContractAbis = async () => {
     if (!visibleChainId || !contracts.length || fetchingAllAbis) return;
     if (fetchingAbiIds.current.size) {
-      toast.warning("正在拉取合约 ABI，请稍后再试");
+      toast.warning(t("正在拉取合约 ABI，请稍后再试"));
       return;
     }
 
     for (const { id } of contracts) fetchingAbiIds.current.add(id);
     setFetchingAllAbis(true);
-    const title = "正在批量拉取 ABI…";
+    const title = t("正在批量拉取 ABI…");
     const total = contracts.length;
-    const toastId = toast.loading(title, { description: `已处理 0/${total} 个合约` });
+    const toastId = toast.loading(title, { description: t("已处理 0/{0} 个合约", total) });
     try {
       const supportedChains = await listContractAbiChains(AbortSignal.timeout(10_000));
       if (!supportedChains.includes(visibleChainId)) {
-        toast.warning("当前网络不支持自动获取 ABI", { id: toastId, description: "" });
+        toast.warning(t("当前网络不支持自动获取 ABI"), { id: toastId, description: "" });
         return;
       }
 
@@ -492,24 +500,24 @@ export default function SideNav({
         // Leave time between lookups since a proxy can require two explorer requests.
         if (index > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
         try {
-          if (await updateAbiFromExplorer(contract)) updated++;
+          if (await updateAbiFromExplorer(t, contract)) updated++;
           else missing++;
         } catch {
           failed++;
         }
-        toast.loading(title, { id: toastId, description: `已处理 ${index + 1}/${total} 个合约` });
+        toast.loading(title, { id: toastId, description: t("已处理 {0}/{1} 个合约", index + 1, total) });
       }
 
       if (updated) await queryClient.invalidateQueries({ queryKey: contractKeys.byChain(visibleChainId) });
-      const summary = `已更新 ${updated}/${total} 个合约的 ABI`;
+      const summary = t("已更新 {0}/{1} 个合约的 ABI", updated, total);
       if (missing || failed) {
-        const description = [missing ? `${missing} 个未找到已验证 ABI` : "", failed ? `${failed} 个拉取失败` : ""].filter(Boolean).join("，");
+        const description = [missing ? t("{0} 个未找到已验证 ABI", missing) : "", failed ? t("{0} 个拉取失败", failed) : ""].filter(Boolean).join("，");
         toast.warning(summary, { id: toastId, description });
       } else {
         toast.success(summary, { id: toastId, description: "" });
       }
     } catch (error) {
-      toast.error(error instanceof Error && error.name !== "TimeoutError" ? error.message : "批量拉取 ABI 失败", { id: toastId, description: "" });
+      toast.error(error instanceof Error && error.name !== "TimeoutError" ? t(error.message) : t("批量拉取 ABI 失败"), { id: toastId, description: "" });
     } finally {
       for (const { id } of contracts) fetchingAbiIds.current.delete(id);
       setFetchingAllAbis(false);
@@ -530,10 +538,10 @@ export default function SideNav({
       else await moveContractsToDirectory(targets.map((contract) => contract.id), targets[0].chainId, { directoryId });
       await refreshDirectories();
       clearSelection(true);
-      toast.success(`已移动 ${targets.length} 个合约${directoryId === null ? "到未分组" : "到目录"}`);
+      toast.success(t("已移动 {0} 个合约{1}", targets.length, directoryId === null ? t("到未分组") : t("到目录")));
       return true;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "移动失败");
+      toast.error(error instanceof Error ? t(error.message) : t("移动失败"));
       return false;
     } finally {
       setMovingContracts(false);
@@ -547,9 +555,9 @@ export default function SideNav({
       await deleteDirectory(deleteDirectoryTarget.id);
       await refreshDirectories();
       setDeleteDirectoryTarget(null);
-      toast.success("目录已删除，合约已保留");
+      toast.success(t("目录已删除，合约已保留"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? t(error.message) : t("删除失败"));
     } finally {
       setDeletingDirectory(false);
     }
@@ -566,9 +574,9 @@ export default function SideNav({
       await onCatalogChanged();
       clearSelection(true);
       setDeleteTargets([]);
-      toast.success(`已删除 ${ids.length} 个合约`);
+      toast.success(t("已删除 {0} 个合约", ids.length));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? t(error.message) : t("删除失败"));
     } finally {
       setDeleting(false);
     }
@@ -586,27 +594,27 @@ export default function SideNav({
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success("本地数据已导出", { description: "备份包含所有网络的目录、合约与历史记录" });
+      toast.success(t("本地数据已导出"), { description: t("备份包含所有网络的目录、合约与历史记录") });
     } catch {
-      toast.error("导出失败");
+      toast.error(t("导出失败"));
     }
   };
 
   return (
-    <aside className="terminal-sidebar" aria-label="当前网络合约信息">
+    <aside className="terminal-sidebar" aria-label={t("当前网络合约信息")}>
       <div className="border-b border-[var(--terminal-separator)] px-3.5 py-3">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-[14px] font-semibold">合约目录</h2>
+          <h2 className="text-[14px] font-semibold">{t("合约")}</h2>
           <div className="flex shrink-0 items-center gap-1">
             <ContractForm defaultChainId={currentChainId} onSuccess={onCatalogChanged} />
             <button
               type="button"
               className="side-icon"
-              aria-label="目录操作"
+              aria-label={t("目录操作")}
               aria-haspopup="menu"
               aria-expanded={menu?.kind === "catalog"}
               aria-busy={fetchingAllAbis}
-              data-tooltip="目录操作"
+              data-tooltip={t("目录操作")}
               onClick={(event) => {
                 event.stopPropagation();
                 toggleSidebarMenu(event.currentTarget);
@@ -620,7 +628,7 @@ export default function SideNav({
         <div className="mb-2 flex items-center gap-1">
           {onChangeChainId && visibleChainId ? (
             <select
-              aria-label="合约目录网络"
+              aria-label={t("合约目录网络")}
               className="terminal-input h-8 min-w-0 flex-1 !px-2.5 !py-0"
               value={visibleChainId}
               onChange={(event) => { closeMenu(); onChangeChainId(Number(event.target.value)); }}
@@ -632,13 +640,13 @@ export default function SideNav({
             </select>
           ) : (
             <p className="flex-1 px-1 text-[12px] text-[var(--terminal-text-secondary)]">
-              {visibleChainId ? SUPPORTED_CHAINS.find((chain) => chain.id === visibleChainId)?.name ?? `Chain ${visibleChainId}` : "加载网络…"}
+              {visibleChainId ? SUPPORTED_CHAINS.find((chain) => chain.id === visibleChainId)?.name ?? `Chain ${visibleChainId}` : t("加载网络…")}
             </p>
           )}
           <button
             type="button"
-            data-tooltip="排序"
-            aria-label="合约排序"
+            data-tooltip={t("排序")}
+            aria-label={t("合约排序")}
             aria-haspopup="menu"
             aria-expanded={menu?.kind === "sort"}
             onClick={(event) => {
@@ -663,32 +671,30 @@ export default function SideNav({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="terminal-input terminal-input-search h-8 !py-0"
-            placeholder="搜索名称或地址"
-            aria-label="搜索合约名称或地址"
+            placeholder={t("搜索名称或地址")}
+            aria-label={t("搜索合约名称或地址")}
             autoComplete="off"
             spellCheck={false}
           />
         </div>
 
         {selectionMode && (
-          <div className="mt-2 space-y-2 border-t border-[var(--terminal-separator)] pt-2" role="region" aria-label="合约批量操作">
+          <div className="mt-2 space-y-2 border-t border-[var(--terminal-separator)] pt-2" role="region" aria-label={t("合约批量操作")}>
             <div className="flex items-center justify-between gap-1">
               <p className="text-[11px] text-[var(--terminal-blue)]" aria-live="polite">
-                已选 {selectedContracts.length} 个合约{hiddenSelectedCount > 0 ? `（搜索结果外 ${hiddenSelectedCount} 个）` : ""}
+                {t("已选")} {selectedContracts.length} {t("个合约")}{hiddenSelectedCount > 0 ? t("（搜索结果外 {0} 个）", hiddenSelectedCount) : ""}
               </p>
-              <button type="button" className="side-icon shrink-0" aria-label="退出选择" data-tooltip="退出选择 (Esc)" onClick={() => clearSelection(true)} disabled={selectionBusy}>
+              <button type="button" className="side-icon shrink-0" aria-label={t("退出选择")} data-tooltip={t("退出选择 (Esc)")} onClick={() => clearSelection(true)} disabled={selectionBusy}>
                 <X size={13} aria-hidden="true" />
               </button>
             </div>
             <div className="flex items-center gap-1.5">
-              <button type="button" className="py-1 text-[11px] text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] disabled:opacity-40" aria-label={search.trim() ? "全选搜索结果" : "全选当前网络"} onClick={selectAllResults} disabled={!filteredContracts.length || allResultsSelected || selectionBusy}>全选</button>
-              <button type="button" className="py-1 text-[11px] text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] disabled:opacity-40" aria-label="清空选择" onClick={() => clearSelection()} disabled={!selectedContracts.length || selectionBusy}>清空</button>
-              <button type="button" className="terminal-btn terminal-btn-secondary ml-auto flex-1 !px-2 !py-1.5 !text-[11px]" aria-label="批量移动合约" onClick={() => setDirectoryDialog({ kind: "move", contracts: selectedContracts })} disabled={!selectedContracts.length || selectionBusy}>
-                <FolderInput size={13} aria-hidden="true" />移动
-              </button>
-              <button type="button" className="terminal-btn flex-1 !border-[var(--terminal-red)] !px-2 !py-1.5 !text-[11px] text-[var(--terminal-red)] hover:bg-[var(--terminal-red)]/10" aria-label="批量删除合约" onClick={() => setDeleteTargets(selectedContracts)} disabled={!selectedContracts.length || selectionBusy}>
-                <Trash2 size={13} aria-hidden="true" />删除
-              </button>
+              <button type="button" className="py-1 text-[11px] text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] disabled:opacity-40" aria-label={search.trim() ? t("全选搜索结果") : t("全选当前网络")} onClick={selectAllResults} disabled={!filteredContracts.length || allResultsSelected || selectionBusy}>{t("全选")}</button>
+              <button type="button" className="py-1 text-[11px] text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] disabled:opacity-40" aria-label={t("清空选择")} onClick={() => clearSelection()} disabled={!selectedContracts.length || selectionBusy}>{t("清空")}</button>
+              <button type="button" className="terminal-btn terminal-btn-secondary ml-auto flex-1 !px-2 !py-1.5 !text-[11px]" aria-label={t("批量移动合约")} onClick={() => setDirectoryDialog({ kind: "move", contracts: selectedContracts })} disabled={!selectedContracts.length || selectionBusy}>
+                <FolderInput size={13} aria-hidden="true" />{t("移动")}</button>
+              <button type="button" className="terminal-btn flex-1 !border-[var(--terminal-red)] !px-2 !py-1.5 !text-[11px] text-[var(--terminal-red)] hover:bg-[var(--terminal-red)]/10" aria-label={t("批量删除合约")} onClick={() => setDeleteTargets(selectedContracts)} disabled={!selectedContracts.length || selectionBusy}>
+                <Trash2 size={13} aria-hidden="true" />{t("删除")}</button>
             </div>
           </div>
         )}
@@ -697,7 +703,7 @@ export default function SideNav({
       <div
         ref={catalogRef}
         role="region"
-        aria-label="合约列表"
+        aria-label={t("合约列表")}
         tabIndex={0}
         className={`terminal-scroll min-h-0 flex-1 overflow-y-auto p-2 outline-none ${selectionMode ? "select-none cursor-crosshair" : ""}`}
         onDragStart={() => { clearLongPress(); closeMenu(); }}
@@ -742,16 +748,16 @@ export default function SideNav({
         {(isLoading && !contracts.length) || (directoriesPending && visibleChainId) ? (
           <div className="flex items-center gap-2 px-2 py-4 text-[11px] text-[var(--terminal-text-secondary)]" aria-live="polite">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--terminal-text-secondary)] border-t-transparent" aria-hidden="true" />
-            正在加载合约与目录…
+            {t("正在加载合约与目录…")}
           </div>
         ) : (hasError && !contracts.length) || directoriesError ? (
-          <div className="px-2 py-4 text-[11px] text-[var(--terminal-red)]">获取合约或目录失败，请检查网络后重试</div>
+          <div className="px-2 py-4 text-[11px] text-[var(--terminal-red)]">{t("获取合约或目录失败，请检查网络后重试")}</div>
         ) : !contracts.length && !directories.length ? (
           <div className="px-2 py-4 text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-            当前网络暂无已导入合约
+            {t("当前网络暂无已导入合约")}
           </div>
         ) : search.trim() && !filteredContracts.length ? (
-          <div className="px-2 py-4 text-[11px] text-[var(--terminal-text-secondary)]">未找到匹配的合约</div>
+          <div className="px-2 py-4 text-[11px] text-[var(--terminal-text-secondary)]">{t("未找到匹配的合约")}</div>
         ) : visibleChainId ? (
           <ContractDirectoryCatalog
             key={visibleChainId}
@@ -782,7 +788,7 @@ export default function SideNav({
                     onClick={(event) => clickContract(contract, event)}
                     aria-pressed={selectionMode ? isSelected : undefined}
                     aria-current={!selectionMode && isCurrent ? "true" : undefined}
-                    data-tooltip={selectionMode ? `${isSelected ? "取消选中" : "选中"} ${contract.name}` : `打开 ${contract.name} 交互面板`}
+                    data-tooltip={selectionMode ? `${isSelected ? t("取消选中") : t("选中")} ${contract.name}` : t("打开 {0} 交互面板", contract.name)}
                     disabled={selectionBusy}
                     onContextMenu={(event) => {
                       event.preventDefault();
@@ -816,10 +822,10 @@ export default function SideNav({
                         else openActionsFromButton(contract, event.currentTarget);
                       }}
                       className="side-icon shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
-                      aria-label={`管理合约 ${contract.name}`}
+                      aria-label={t("管理合约 {0}", contract.name)}
                       aria-haspopup="menu"
                       aria-expanded={isMenuOpen}
-                      data-tooltip="合约操作"
+                      data-tooltip={t("合约操作")}
                     >
                       <MoreHorizontal size={16} aria-hidden="true" />
                     </button>
@@ -850,48 +856,42 @@ export default function SideNav({
       )}
 
       {menu?.kind === "catalog" && (
-        <ActionMenu position={menu} label="目录操作" onClose={closeMenu}>
+        <ActionMenu position={menu} label={t("目录操作")} onClose={closeMenu}>
           <button type="button" role="menuitem" className="menu-item" disabled={!currentChainId} onClick={() => {
             closeMenu(true);
             if (currentChainId) setDirectoryDialog({ kind: "create", chainId: currentChainId });
           }}>
-            <FolderPlus size={14} aria-hidden="true" />新建目录
-          </button>
+            <FolderPlus size={14} aria-hidden="true" />{t("新建目录")}</button>
           <button type="button" role="menuitem" className="menu-item" disabled={!currentChainId} onClick={() => {
             closeMenu(true);
             setImportOpen(true);
           }}>
-            <FileUp size={14} aria-hidden="true" />导入 JSON
-          </button>
+            <FileUp size={14} aria-hidden="true" />{t("导入 JSON")}</button>
           <button type="button" role="menuitem" className="menu-item" onClick={() => {
             closeMenu(true);
             void exportData();
           }}>
-            <Download size={14} aria-hidden="true" />导出全部本地数据
-          </button>
+            <Download size={14} aria-hidden="true" />{t("导出全部本地数据")}</button>
           <button type="button" role="menuitem" className="menu-item" disabled={!visibleChainId || !contracts.length || fetchingAllAbis} onClick={() => {
             closeMenu(true);
             void fetchAllContractAbis();
           }}>
-            <RefreshCw size={14} aria-hidden="true" />拉取所有合约的 ABI
-          </button>
+            <RefreshCw size={14} aria-hidden="true" />{t("拉取所有合约的 ABI")}</button>
         </ActionMenu>
       )}
 
       {menu?.kind === "directory" && (
-        <ActionMenu key={menu.directory.id} position={menu} label={`目录操作 ${menu.directory.name}`} onClose={closeMenu}>
+        <ActionMenu key={menu.directory.id} position={menu} label={t("目录操作 {0}", menu.directory.name)} onClose={closeMenu}>
           <button type="button" role="menuitem" className="menu-item" onClick={() => {
             closeMenu(true);
             setDirectoryDialog({ kind: "rename", directory: menu.directory });
           }}>
-            <Pencil size={14} aria-hidden="true" />修改目录名称
-          </button>
+            <Pencil size={14} aria-hidden="true" />{t("修改目录名称")}</button>
           <button type="button" role="menuitem" className="menu-item text-[var(--terminal-red)]" onClick={() => {
             closeMenu(true);
             setDeleteDirectoryTarget(menu.directory);
           }}>
-            <Trash2 size={14} aria-hidden="true" />删除目录
-          </button>
+            <Trash2 size={14} aria-hidden="true" />{t("删除目录")}</button>
         </ActionMenu>
       )}
 
@@ -941,10 +941,10 @@ export default function SideNav({
 
       <ConfirmDialog
         isOpen={Boolean(deleteDirectoryTarget)}
-        title="删除目录"
-        message={deleteDirectoryTarget ? `确定删除目录 ${deleteDirectoryTarget.name}？其中的合约会回到未分组，合约及历史日志都会保留。` : ""}
-        confirmText={deletingDirectory ? "删除中…" : "删除目录"}
-        cancelText="取消"
+        title={t("删除目录")}
+        message={deleteDirectoryTarget ? t("确定删除目录 {0}？其中的合约会回到未分组，合约及历史日志都会保留。", deleteDirectoryTarget.name) : ""}
+        confirmText={deletingDirectory ? t("删除中…") : t("删除目录")}
+        cancelText={t("取消")}
         type="warning"
         onConfirm={() => void confirmDeleteDirectory()}
         onCancel={() => { if (!deletingDirectory) setDeleteDirectoryTarget(null); }}
@@ -952,10 +952,10 @@ export default function SideNav({
 
       <ConfirmDialog
         isOpen={deleteTargets.length > 0}
-        title={deleteTargets.length > 1 ? "批量删除合约" : "删除合约"}
-        message={deleteTargets.length ? `确定删除${deleteTargets.length > 1 ? `选中的 ${deleteTargets.length} 个合约（${deleteTargets.slice(0, 3).map((contract) => contract.name).join("、")}${deleteTargets.length > 3 ? "等" : ""}）` : ` ${deleteTargets[0].name}`}？这些合约的历史日志也会一并删除。` : ""}
-        confirmText={deleting ? "删除中…" : "删除"}
-        cancelText="取消"
+        title={deleteTargets.length > 1 ? t("批量删除合约") : t("删除合约")}
+        message={deleteTargets.length ? t("确定删除{0}？这些合约的历史日志也会一并删除。", deleteTargets.length > 1 ? t("选中的 {0} 个合约（{1}{2}）", deleteTargets.length, deleteTargets.slice(0, 3).map((contract) => contract.name).join("、"), deleteTargets.length > 3 ? t("等") : "") : ` ${deleteTargets[0].name}`) : ""}
+        confirmText={deleting ? t("删除中…") : t("删除")}
+        cancelText={t("取消")}
         type="danger"
         onConfirm={() => void confirmDelete()}
         onCancel={() => { if (!deleting) setDeleteTargets([]); }}

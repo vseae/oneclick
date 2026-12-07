@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { useSpring, animated, useTrail } from "react-spring";
@@ -14,6 +15,7 @@ const typeConfig: Record<SelectorType, { label: string; color: string; bgColor: 
 };
 
 function SelectorRow({ item, style }: { item: SelectorItem; style: any }) {
+  const { t } = useLanguage();
   const cfg = typeConfig[item.type];
 
   return (
@@ -38,16 +40,16 @@ function SelectorRow({ item, style }: { item: SelectorItem; style: any }) {
           {item.type === "event" ? `${item.selector.slice(0, 10)}…` : item.selector}
         </code>
         <button
-          onClick={() => { navigator.clipboard.writeText(item.signature); toast.success(`[COPIED] 已复制 ${item.name} signature`); }}
+          onClick={() => { navigator.clipboard.writeText(item.signature); toast.success(t("[COPIED] 已复制 {0} signature", item.name)); }}
           className="terminal-btn terminal-btn-secondary h-7 px-2"
-          aria-label={`复制 ${item.name} 签名`}
+          aria-label={t("复制 {0} 签名", item.name)}
         >
           <FileCode size={13} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
         </button>
         <button
-          onClick={() => { navigator.clipboard.writeText(item.selector); toast.success(`[COPIED] 已复制 ${item.name} selector`); }}
+          onClick={() => { navigator.clipboard.writeText(item.selector); toast.success(t("[COPIED] 已复制 {0} selector", item.name)); }}
           className="terminal-btn terminal-btn-secondary h-7 px-2"
-          aria-label={`复制 ${item.name} 选择器`}
+          aria-label={t("复制 {0} 选择器", item.name)}
         >
           <Copy size={13} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
         </button>
@@ -57,6 +59,7 @@ function SelectorRow({ item, style }: { item: SelectorItem; style: any }) {
 }
 
 export default function AbiSelectorTool() {
+  const { t } = useLanguage();
   const [abiInput, setAbiInput] = useState("");
   const [items, setItems] = useState<SelectorItem[]>([]);
   const [parsed, setParsed] = useState(false);
@@ -70,14 +73,14 @@ export default function AbiSelectorTool() {
   });
 
   const handleParse = () => {
-    if (!abiInput.trim()) { toast.error("[INPUT_REQUIRED] 请输入 ABI JSON"); return; }
+    if (!abiInput.trim()) { toast.error(t("[INPUT_REQUIRED] 请输入 ABI JSON")); return; }
     try {
       const result = parseAbiSelectors(abiInput);
       setItems(result);
       setParsed(true);
-      toast.success(`[PARSE_OK] 解析成功: ${result.length} 个选择器`);
+      toast.success(t("[PARSE_OK] 解析成功: {0} 个选择器", result.length));
     } catch (e: any) {
-      toast.error("[PARSE_FAILED] ABI 解析失败: " + (e.message || "无效的 JSON"));
+      toast.error(t("[PARSE_FAILED] ABI 解析失败: ") + (e.message || t("无效的 JSON")));
     }
   };
 
@@ -105,21 +108,21 @@ export default function AbiSelectorTool() {
   const copyAll = () => {
     const text = filteredItems.map((i) => `${i.type}\t${i.name}\t${i.signature}\t${i.selector}`).join("\n");
     navigator.clipboard.writeText(text);
-    toast.success(`[COPIED] 已复制 ${filteredItems.length} 个选择器`);
+    toast.success(t("[COPIED] 已复制 {0} 个选择器", filteredItems.length));
   };
 
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="Selector"
-        subtitle="解析 ABI 并生成函数 / 事件 / Error selector"
+        title={t("Selector")}
+        subtitle={t("解析 ABI 并生成函数 / 事件 / Error selector")}
       />
 
       <div className="terminal-panel-body space-y-4">
         {!parsed ? (
           <>
             <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 space-y-3">
-              <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">[ABI_INPUT]</p>
+              <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">{t("[ABI_INPUT]")}</p>
               <textarea
                 id="abi-input"
                 name="abi-json"
@@ -127,7 +130,7 @@ export default function AbiSelectorTool() {
                 onChange={(e) => setAbiInput(e.target.value)}
                 className="terminal-input font-mono text-[13px] resize-none"
                 rows={8}
-                placeholder="Paste ABI JSON array..."
+                placeholder={t("Paste ABI JSON array...")}
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -135,9 +138,9 @@ export default function AbiSelectorTool() {
             <div className="flex gap-2">
               <button className="terminal-btn terminal-btn-primary flex-1" onClick={handleParse}>
                 <FileCode size={14} aria-hidden="true" />
-                <span>PARSE_ABI</span>
+                <span>{t("PARSE_ABI")}</span>
               </button>
-              <button className="terminal-btn terminal-btn-secondary" onClick={() => setAbiInput("")}>CLEAR</button>
+              <button className="terminal-btn terminal-btn-secondary" onClick={() => setAbiInput("")}>{t("CLEAR")}</button>
             </div>
           </>
         ) : (
@@ -145,14 +148,14 @@ export default function AbiSelectorTool() {
             <div className="border border-[var(--terminal-separator)]">
               <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-between gap-3 flex-wrap">
                 <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                  [FILTER_AND_SEARCH]
+                  {t("[FILTER_AND_SEARCH]")}
                 </p>
                 <button className="terminal-btn terminal-btn-secondary text-[10px]" onClick={() => { setParsed(false); setItems([]); setFilter("all"); setSearch(""); }}>
-                  BACK_TO_INPUT
+                  {t("BACK_TO_INPUT")}
                 </button>
               </div>
               <div className="p-3 flex items-center gap-3 flex-wrap">
-                <div className="flex gap-1 p-1 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" role="tablist" aria-label="筛选类型">
+                <div className="flex gap-1 p-1 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" role="tablist" aria-label={t("筛选类型")}>
                 {(["all", "function", "event", "error"] as const).map((t) => (
                   <button
                     key={t}
@@ -174,25 +177,25 @@ export default function AbiSelectorTool() {
                   <input
                     type="search"
                     name="selector-search"
-                    placeholder="name / signature / selector"
+                    placeholder={t("name / signature / selector")}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="terminal-input terminal-input-search text-[13px]"
-                    aria-label="搜索选择器"
+                    aria-label={t("搜索选择器")}
                     autoComplete="off"
                     spellCheck={false}
                   />
                 </div>
                 <button className="terminal-btn terminal-btn-secondary text-[12px]" onClick={copyAll}>
                   <Copy size={13} aria-hidden="true" />
-                  <span>COPY_ALL</span>
+                  <span>{t("COPY_ALL")}</span>
                 </button>
               </div>
             </div>
 
             <div className="border border-[var(--terminal-separator)] max-h-[500px] overflow-y-auto" role="tabpanel">
               {filteredItems.length === 0 ? (
-                <p className="text-center py-12 text-[14px] text-[var(--terminal-text-secondary)]">[EMPTY_RESULT] 无匹配结果</p>
+                <p className="text-center py-12 text-[14px] text-[var(--terminal-text-secondary)]">{t("[EMPTY_RESULT] 无匹配结果")}</p>
               ) : (
                 trail.map((style, i) => (
                   <SelectorRow key={`${filteredItems[i].type}-${filteredItems[i].name}`} item={filteredItems[i]} style={style} />

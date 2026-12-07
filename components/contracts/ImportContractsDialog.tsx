@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { toast } from "sonner";
@@ -20,13 +22,14 @@ interface ImportContractsDialogProps {
   onImported: () => void | Promise<void>;
 }
 
-function summarizeErrors(messages: string[]): string | undefined {
+function summarizeErrors(t: Translate, messages: string[]): string | undefined {
   if (!messages.length) return undefined;
   const shown = messages.slice(0, 3).join("；");
-  return messages.length > 3 ? `${shown}；另有 ${messages.length - 3} 个错误` : shown;
+  return messages.length > 3 ? t("{0}；另有 {1} 个错误", shown, messages.length - 3) : shown;
 }
 
 export default function ImportContractsDialog({ chainId, onClose, onImported }: ImportContractsDialogProps) {
+  const { t } = useLanguage();
   const [importing, setImporting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [directory, setDirectory] = useState<{ chainId: number; id?: number | null }>();
@@ -38,9 +41,9 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
 
     setImporting(true);
     try {
-      const parsed = await parseContractImportSources(files, { defaultChainId: chainId, directoryId });
+      const parsed = await parseContractImportSources(files, { defaultChainId: chainId, directoryId }, t);
       if (!parsed.contracts.length) {
-        throw new Error(parsed.errors[0] ?? "未找到可导入的合约");
+        throw new Error(parsed.errors[0] ?? t("未找到可导入的合约"));
       }
 
       const results = await upsertContractsBatch(parsed.contracts);
@@ -54,23 +57,23 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
 
       const failureMessages = [
         ...parsed.errors,
-        ...failures.map((failure) => `${failure.name}: ${failure.error ?? "导入失败"}`),
+        ...failures.map((failure) => `${failure.name}: ${failure.error ?? t("导入失败")}`),
       ];
 
       if (!successes.length) {
-        toast.error(`导入失败（0/${parsed.contracts.length}）`, {
-          description: summarizeErrors(failureMessages),
+        toast.error(t("导入失败（0/{0}）", parsed.contracts.length), {
+          description: summarizeErrors(t, failureMessages),
         });
         return;
       }
 
       const notes = [
-        failures.length ? `${failures.length} 个失败：${summarizeErrors(failureMessages)}` : "",
-        parsed.errors.length ? `${parsed.errors.length} 个文件解析失败` : "",
-        crossChainCount ? `${crossChainCount} 个合约属于其他网络，已保存但当前网络列表不可见` : "",
+        failures.length ? t("{0} 个失败：{1}", failures.length, summarizeErrors(t, failureMessages)) : "",
+        parsed.errors.length ? t("{0} 个文件解析失败", parsed.errors.length) : "",
+        crossChainCount ? t("{0} 个合约属于其他网络，已保存但当前网络列表不可见", crossChainCount) : "",
       ].filter(Boolean);
 
-      toast.success(`导入完成：成功 ${successes.length}/${parsed.contracts.length}`, notes.length
+      toast.success(t("导入完成：成功 {0}/{1}", successes.length, parsed.contracts.length), notes.length
         ? { description: notes.join("；") }
         : undefined);
 
@@ -79,7 +82,7 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
       }
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "导入失败");
+      toast.error(error instanceof Error ? t(error.message) : t("导入失败"));
     } finally {
       setImporting(false);
       setIsDragging(false);
@@ -100,7 +103,7 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
       (file) => file.type === "application/json" || file.name.toLowerCase().endsWith(".json")
     );
     if (!files.length) {
-      toast.error("请拖入 .json 文件");
+      toast.error(t("请拖入 .json 文件"));
       return;
     }
     await importFiles(files);
@@ -110,9 +113,9 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
     <Dialog open onOpenChange={(open) => { if (!open && !importing) onClose(); }}>
       <DialogContent className="max-h-[88vh] gap-0 overflow-y-auto bg-white p-0 sm:max-w-md">
         <DialogHeader className="border-b border-[var(--terminal-separator)] p-4 pr-12">
-          <DialogTitle className="text-[14px] font-medium">导入 JSON</DialogTitle>
+          <DialogTitle className="text-[14px] font-medium">{t("导入 JSON")}</DialogTitle>
           <DialogDescription className="text-[11px]">
-            选择文件或拖入单个/多个 JSON 文件，支持单个合约对象或合约数组。
+            {t("选择文件或拖入单个/多个 JSON 文件，支持单个合约对象或合约数组。")}
           </DialogDescription>
         </DialogHeader>
 
@@ -141,7 +144,7 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
             onClick={() => inputRef.current?.click()}
           >
             <FileUp size={15} aria-hidden="true" />
-            {importing ? "导入中…" : "选择 JSON 文件"}
+            {importing ? t("导入中…") : t("选择 JSON 文件")}
           </button>
 
           <div
@@ -160,9 +163,9 @@ export default function ImportContractsDialog({ chainId, onClose, onImported }: 
             onDrop={(event) => void handleDrop(event)}
           >
             <FileUp size={22} className="mx-auto mb-2 text-[var(--terminal-green)]" aria-hidden="true" />
-            <p className="text-[12px] font-medium">{importing ? "正在导入 JSON…" : "拖入单个或多个 JSON 文件"}</p>
+            <p className="text-[12px] font-medium">{importing ? t("正在导入 JSON…") : t("拖入单个或多个 JSON 文件")}</p>
             <p className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]">
-              地址需为 0x + 40 位十六进制，ABI 必须是合法数组
+              {t("地址需为 0x + 40 位十六进制，ABI 必须是合法数组")}
             </p>
           </div>
         </div>

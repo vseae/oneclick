@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useId, useState } from "react";
 import { setValueDecimals, useValueDecimals } from "@/lib/value-decimals";
 
@@ -11,6 +12,7 @@ const PRESETS = [18, 6, 8];
  * whether copy actions copy the raw or the converted amount.
  */
 export default function ValueDecimalsControl({ className }: { className?: string }) {
+  const { t } = useLanguage();
   const id = useId();
   const decimals = useValueDecimals();
   const [customMode, setCustomMode] = useState(false);
@@ -43,7 +45,7 @@ export default function ValueDecimalsControl({ className }: { className?: string
   return (
     <div className={`flex items-center gap-1 ${className ?? ""}`}>
       <label htmlFor={id} className="sr-only">
-        结果小数位
+        {t("结果小数位")}
       </label>
       <div className="w-[112px] shrink-0">
         <select
@@ -51,13 +53,13 @@ export default function ValueDecimalsControl({ className }: { className?: string
           value={selectValue}
           onChange={(event) => handleSelect(event.target.value)}
           className="terminal-input cursor-pointer"
-          title="按此小数位换算结果显示与复制（18 常用于 ETH，6 常用于 USDC，8 常用于 WBTC）"
+          title={t("按此小数位换算结果显示与复制（18 常用于 ETH，6 常用于 USDC，8 常用于 WBTC）")}
         >
-          <option value="raw">原始值</option>
-          <option value="18">18 位小数</option>
-          <option value="6">6 位小数</option>
-          <option value="8">8 位小数</option>
-          <option value="custom">自定义…</option>
+          <option value="raw">{t("原始值")}</option>
+          <option value="18">{t("18 位小数")}</option>
+          <option value="6">{t("6 位小数")}</option>
+          <option value="8">{t("8 位小数")}</option>
+          <option value="custom">{t("自定义…")}</option>
         </select>
       </div>
       {showCustomInput && (
@@ -72,7 +74,7 @@ export default function ValueDecimalsControl({ className }: { className?: string
               if (Number.isInteger(next) && next >= 0 && next <= 255) setValueDecimals(next);
             }}
             className="terminal-input tabular-nums"
-            aria-label="自定义小数位"
+            aria-label={t("自定义小数位")}
           />
         </div>
       )}

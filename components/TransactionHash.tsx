@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,28 +11,29 @@ export default function TransactionHash({ hash, chainId, abbreviated = false }: 
   chainId: number;
   abbreviated?: boolean;
 }) {
+  const { t } = useLanguage();
   const explorers = getTransactionExplorers(chainId, hash);
 
   const copyHash = async () => {
     try {
       await navigator.clipboard.writeText(hash);
-      toast.success("交易哈希已复制");
+      toast.success(t("交易哈希已复制"));
     } catch {
-      toast.error("复制失败，请手动选择哈希复制");
+      toast.error(t("复制失败，请手动选择哈希复制"));
     }
   };
 
   return (
     <Dialog>
-      <DialogTrigger className="max-w-full cursor-pointer break-all text-left font-mono text-[var(--terminal-blue)] underline decoration-[var(--terminal-blue)]/40 underline-offset-2 hover:decoration-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" data-tooltip="选择区块浏览器查看交易">
+      <DialogTrigger className="max-w-full cursor-pointer break-all text-left font-mono text-[var(--terminal-blue)] underline decoration-[var(--terminal-blue)]/40 underline-offset-2 hover:decoration-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" data-tooltip={t("选择区块浏览器查看交易")}>
         {abbreviated ? `${hash.slice(0, 10)}…${hash.slice(-8)}` : hash}
       </DialogTrigger>
       <DialogContent className="bg-[var(--terminal-card)] sm:max-w-md">
-        <DialogTitle className="pr-8 text-[14px]">查看交易</DialogTitle>
-        <DialogDescription>选择区块浏览器，在新标签页查看 Chain {chainId} 上的交易。</DialogDescription>
+        <DialogTitle className="pr-8 text-[14px]">{t("查看交易")}</DialogTitle>
+        <DialogDescription>{t("选择区块浏览器，在新标签页查看 Chain")} {chainId} {t("上的交易。")}</DialogDescription>
         <div className="flex items-start gap-2 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3">
           <span className="min-w-0 flex-1 break-all font-mono text-[12px] text-[var(--terminal-text)]">{hash}</span>
-          <button type="button" onClick={() => void copyHash()} className="cursor-pointer p-1 text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" aria-label="复制交易哈希" data-tooltip="复制交易哈希">
+          <button type="button" onClick={() => void copyHash()} className="cursor-pointer p-1 text-[var(--terminal-text-secondary)] hover:text-[var(--terminal-blue)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" aria-label={t("复制交易哈希")} data-tooltip={t("复制交易哈希")}>
             <Copy size={14} aria-hidden="true" />
           </button>
         </div>
@@ -45,7 +47,7 @@ export default function TransactionHash({ hash, chainId, abbreviated = false }: 
             ))}
           </div>
         ) : (
-          <p className="text-[12px] text-[var(--terminal-text-secondary)]">此网络暂无可用的区块浏览器，请复制交易哈希。</p>
+          <p className="text-[12px] text-[var(--terminal-text-secondary)]">{t("此网络暂无可用的区块浏览器，请复制交易哈希。")}</p>
         )}
       </DialogContent>
     </Dialog>

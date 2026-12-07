@@ -1,4 +1,4 @@
-import { emptyOk, fail, ok, parsePositiveId } from "@/app/api/_lib/responses";
+import { apiResponses, parsePositiveId } from "@/app/api/_lib/responses";
 import { getSqliteStore } from "@/lib/server/sqlite-store";
 
 export const runtime = "nodejs";
@@ -7,7 +7,8 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
+  const { ok, fail } = apiResponses(request);
   try {
     const { id: rawId } = await context.params;
     const id = parsePositiveId(rawId);
@@ -18,6 +19,7 @@ export async function GET(_request: Request, context: RouteContext) {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
+  const { emptyOk, fail } = apiResponses(request);
   try {
     const { id: rawId } = await context.params;
     const id = parsePositiveId(rawId);
@@ -29,7 +31,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
+  const { emptyOk, fail } = apiResponses(request);
   try {
     const { id: rawId } = await context.params;
     const id = parsePositiveId(rawId);

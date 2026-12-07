@@ -1,5 +1,7 @@
 "use client";
 
+import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/locale";
+import { createTranslator } from "@/lib/i18n/translate";
 import type { Abi } from "viem";
 import type { ContractAbiLookup, ContractDirectoryRecord, MoveContractInput } from "@/lib/types";
 
@@ -115,17 +117,21 @@ function buildQuery(params: Record<string, string | number | undefined>): string
   return query ? `?${query}` : "";
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
+async function readResponse<T>(response: Response, locale: Locale): Promise<T> {
   const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok) {
-    throw new Error(payload.error ?? `Request failed with HTTP ${response.status}`);
+    throw new Error(payload.error ?? createTranslator(locale)("请求失败（HTTP {0}）", response.status));
   }
   return payload.data as T;
 }
 
 async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
-  return readResponse<T>(response);
+  const language = typeof document === "undefined" ? undefined : document.documentElement.lang;
+  const locale = isLocale(language) ? language : defaultLocale;
+  const headers = new Headers(init.headers);
+  headers.set("Accept-Language", locale);
+  const response = await fetch(url, { ...init, headers });
+  return readResponse<T>(response, locale);
 }
 
 function jsonRequest(method: string, body?: unknown): RequestInit {

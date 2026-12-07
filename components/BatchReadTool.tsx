@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import AbiParamInput from "@/components/AbiParamInput";
 
 import { useMemo, useState } from "react";
@@ -52,6 +54,7 @@ interface AggregateCall {
  * revert reason (and any custom error) that Multicall3 does not return.
  */
 async function executeAggregate(
+  t: Translate,
   provider: NonNullable<ReturnType<typeof useWalletClients>["publicClient"]>,
   chainId: number,
   abi: Abi,
@@ -59,7 +62,7 @@ async function executeAggregate(
   account?: Address
 ): Promise<RunResult[]> {
   const multicallAddress = getMulticall3Address(chainId);
-  if (!multicallAddress) throw new Error("当前网络未部署 Multicall3");
+  if (!multicallAddress) throw new Error(t("当前网络未部署 Multicall3"));
 
   const { result: responses } = await provider.simulateContract({
     address: multicallAddress as Address, abi: MULTICALL3_ABI, functionName: "aggregate3", account,
@@ -74,12 +77,12 @@ async function executeAggregate(
     const base = { key: call.key, label: call.label, address: call.address };
 
     if (!response) {
-      results.push({ ...base, success: false, error: "Multicall3 未返回该调用的结果" });
+      results.push({ ...base, success: false, error: t("Multicall3 未返回该调用的结果") });
       continue;
     }
 
     if (!response.success) {
-      let message = "调用回滚";
+      let message = t("调用回滚");
       try {
         await provider.readContract({ address: call.target as Address, abi: functionAbi(call.fragment, normalizeAbi(abi)), functionName: call.fragment.name, args: call.args, account });
       } catch (error) {
@@ -97,7 +100,7 @@ async function executeAggregate(
       results.push({
         ...base,
         success: false,
-        error: `返回数据解码失败：${error instanceof Error ? error.message : "未知错误"}`,
+        error: t("返回数据解码失败：{0}", error instanceof Error ? t(error.message) : t("未知错误")),
       });
     }
   }
@@ -111,18 +114,18 @@ function shortAddress(address: string) {
 }
 
 /** Copy what is displayed: the converted amount when a precision is selected. */
-function copyResultValue(value: string | undefined, decimals: number | null) {
+function copyResultValue(t: Translate, value: string | undefined, decimals: number | null) {
   if (!value) {
-    toast.error("没有可复制的内容");
+    toast.error(t("没有可复制的内容"));
     return;
   }
   const converted = formatValueForDecimals(value, decimals);
   navigator.clipboard.writeText(converted ?? value).then(
     () =>
       toast.success(
-        converted !== null ? "[COPIED] 已复制转换值" : "[COPIED] 已复制原始值"
+        converted !== null ? t("[COPIED] 已复制转换值") : t("[COPIED] 已复制原始值")
       ),
-    () => toast.error("[COPY_FAILED] 复制失败")
+    () => toast.error(t("[COPY_FAILED] 复制失败"))
   );
 }
 
@@ -135,6 +138,7 @@ function copyResultValue(value: string | undefined, decimals: number | null) {
  *   saved contract addresses on the current chain.
  */
 export default function BatchReadTool() {
+  const { t } = useLanguage();
   const { chainId, address } = useAccount();
   const { publicClient: provider } = useWalletClients();
   const { data: contracts = [], isPending: contractsLoading } = useContracts(chainId);
@@ -165,10 +169,10 @@ export default function BatchReadTool() {
     } catch (error) {
       return {
         iface: null as Abi | null,
-        error: error instanceof Error ? error.message : "ABI 无法解析",
+        error: error instanceof Error ? t(error.message) : t("ABI 无法解析"),
       };
     }
-  }, [selectedContract]);
+  }, [selectedContract, t]);
 
   const iface = ifaceState.iface;
 
@@ -250,15 +254,15 @@ export default function BatchReadTool() {
   const runBatch = async () => {
     setShowParamErrors(true);
     if (!chainId) {
-      toast.error("[WALLET_MISSING] 请先连接钱包");
+      toast.error(t("[WALLET_MISSING] 请先连接钱包"));
       return;
     }
     if (!selectedContract) {
-      toast.error("[INPUT_REQUIRED] 请选择一个已保存的合约");
+      toast.error(t("[INPUT_REQUIRED] 请选择一个已保存的合约"));
       return;
     }
     if (!getMulticall3Address(chainId)) {
-      toast.error("[UNSUPPORTED_CHAIN] 当前网络未部署 Multicall3，无法批量读取");
+      toast.error(t("[UNSUPPORTED_CHAIN] 当前网络未部署 Multicall3，无法批量读取"));
       return;
     }
 
@@ -267,16 +271,16 @@ export default function BatchReadTool() {
         selectedMethodSelectors.includes(abiSelector(method))
       );
       if (methodsToRun.length === 0) {
-        toast.error("[INPUT_REQUIRED] 请至少勾选一个读取方法");
+        toast.error(t("[INPUT_REQUIRED] 请至少勾选一个读取方法"));
         return;
       }
 
       setRunning(true);
       setResults([]);
       try {
-        if (!iface) throw new Error("该合约的 ABI 无法解析");
+        if (!iface) throw new Error(t("该合约的 ABI 无法解析"));
         const calls: AggregateCall[] = methodsToRun.map((method) => {
-          const args = parseMethodParams(method, methodParams[abiSelector(method)] ?? []);
+          const args = parseMethodParams(method, methodParams[abiSelector(method)] ?? [], t);
           return {
             key: `method-${abiSelector(method)}`,
             label: method.name,
@@ -288,11 +292,12 @@ export default function BatchReadTool() {
         });
 
         if (!provider) {
-          toast.error("[WALLET_MISSING] 请先连接钱包");
+          toast.error(t("[WALLET_MISSING] 请先连接钱包"));
           return;
         }
 
         const nextResults = await executeAggregate(
+          t,
           provider,
           chainId,
           selectedContract.abi,
@@ -303,13 +308,13 @@ export default function BatchReadTool() {
         setResults(nextResults);
         const failed = nextResults.filter((result) => !result.success).length;
         if (failed === 0) {
-          toast.success(`[READ_OK] ${nextResults.length} 个方法读取成功`);
+          toast.success(t("[READ_OK] {0} 个方法读取成功", nextResults.length));
         } else {
-          toast.error(`[READ_PARTIAL] ${failed} 个方法读取失败`);
+          toast.error(t("[READ_PARTIAL] {0} 个方法读取失败", failed));
         }
       } catch (error) {
         toast.error(
-          `[READ_FAILED] 批量读取失败: ${error instanceof Error ? error.message : "未知错误"}`
+          t("[READ_FAILED] 批量读取失败: {0}", error instanceof Error ? t(error.message) : t("未知错误"))
         );
       } finally {
         setRunning(false);
@@ -319,21 +324,21 @@ export default function BatchReadTool() {
 
     const method = sourceMethod;
     if (!method) {
-      toast.error("[INPUT_REQUIRED] 请选择一个读取方法");
+      toast.error(t("[INPUT_REQUIRED] 请选择一个读取方法"));
       return;
     }
     const targets = contracts.filter((contract) => selectedTargetIds.includes(contract.id));
     if (targets.length === 0) {
-      toast.error("[INPUT_REQUIRED] 请至少勾选一个合约地址");
+      toast.error(t("[INPUT_REQUIRED] 请至少勾选一个合约地址"));
       return;
     }
 
     let sharedArgs: unknown[];
     try {
-      sharedArgs = parseMethodParams(method, sharedParams);
+      sharedArgs = parseMethodParams(method, sharedParams, t);
     } catch (error) {
       toast.error(
-        `[INVALID_PARAM] 参数解析失败: ${error instanceof Error ? error.message : "未知错误"}`
+        t("[INVALID_PARAM] 参数解析失败: {0}", error instanceof Error ? t(error.message) : t("未知错误"))
       );
       return;
     }
@@ -341,7 +346,7 @@ export default function BatchReadTool() {
     setRunning(true);
     setResults([]);
     try {
-      if (!iface) throw new Error("该合约的 ABI 无法解析");
+      if (!iface) throw new Error(t("该合约的 ABI 无法解析"));
       const callData = encodeFunctionData({ abi: [method], functionName: method.name, args: sharedArgs });
       const calls: AggregateCall[] = targets.map((target) => ({
         key: `contract-${target.id}`,
@@ -353,9 +358,10 @@ export default function BatchReadTool() {
         callData,
       }));
 
-      if (!provider) throw new Error("请先连接钱包");
+      if (!provider) throw new Error(t("请先连接钱包"));
 
       const nextResults = await executeAggregate(
+        t,
         provider,
         chainId,
         selectedContract.abi,
@@ -366,20 +372,20 @@ export default function BatchReadTool() {
       setResults(nextResults);
       const failed = nextResults.filter((result) => !result.success).length;
       if (failed === 0) {
-        toast.success(`[READ_OK] ${nextResults.length} 个合约读取成功`);
+        toast.success(t("[READ_OK] {0} 个合约读取成功", nextResults.length));
       } else {
-        toast.error(`[READ_PARTIAL] ${failed} 个合约读取失败`);
+        toast.error(t("[READ_PARTIAL] {0} 个合约读取失败", failed));
       }
     } catch (error) {
       toast.error(
-        `[READ_FAILED] 跨合约读取失败: ${error instanceof Error ? error.message : "未知错误"}`
+        t("[READ_FAILED] 跨合约读取失败: {0}", error instanceof Error ? t(error.message) : t("未知错误"))
       );
     } finally {
       setRunning(false);
     }
   };
 
-  const runLabel = mode === "multi_method" ? "批量读取" : "跨合约读取";
+  const runLabel = mode === "multi_method" ? t("批量读取") : t("跨合约读取");
   const multicallAddress = getMulticall3Address(chainId);
 
   // Chains without a Multicall3 deployment cannot batch at all, so the tool is
@@ -387,17 +393,16 @@ export default function BatchReadTool() {
   if (chainId && !multicallAddress) {
     return (
       <div className="terminal-card">
-        <ToolHeader title="批量读取" subtitle="批量读取只读方法" />
+        <ToolHeader title={t("批量读取")} subtitle={t("批量读取只读方法")} />
         <div className="terminal-panel-body space-y-2">
           <p className="text-[12px] font-medium text-[var(--terminal-orange)]">
-            当前网络没有 Multicall3 部署
+            {t("当前网络没有 Multicall3 部署")}
           </p>
           <p className="text-[12px] leading-relaxed text-[var(--terminal-text-secondary)]">
-            批量读取依赖 Multicall3 的 aggregate3。chainId {chainId} 不在部署列表中，
-            因此该网络不提供批量读取，请切换到已部署 Multicall3 的网络。
+            {t("批量读取依赖 Multicall3 的 aggregate3。chainId")} {chainId} {t("不在部署列表中， 因此该网络不提供批量读取，请切换到已部署 Multicall3 的网络。")}
           </p>
           <p className="text-[10px] text-[var(--terminal-text-secondary)]">
-            部署列表见 multicall3.com/deployments
+            {t("部署列表见 multicall3.com/deployments")}
           </p>
         </div>
       </div>
@@ -407,15 +412,15 @@ export default function BatchReadTool() {
   return (
     <div className="terminal-card">
       <ToolHeader
-        title="批量读取"
-        subtitle="批量读取只读方法：同合约多方法 / 同方法多合约"
+        title={t("批量读取")}
+        subtitle={t("批量读取只读方法：同合约多方法 / 同方法多合约")}
       />
 
       <div className="terminal-panel-body space-y-3">
         <div
           className="flex gap-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-1"
           role="tablist"
-          aria-label="批量读取模式"
+          aria-label={t("批量读取模式")}
         >
           <button
             type="button"
@@ -428,7 +433,7 @@ export default function BatchReadTool() {
                 : "border-transparent text-[var(--terminal-text-secondary)]"
             }`}
           >
-            MULTI_METHOD
+            {t("MULTI_METHOD")}
           </button>
           <button
             type="button"
@@ -441,7 +446,7 @@ export default function BatchReadTool() {
                 : "border-transparent text-[var(--terminal-text-secondary)]"
             }`}
           >
-            MULTI_CONTRACT
+            {t("MULTI_CONTRACT")}
           </button>
         </div>
 
@@ -450,7 +455,7 @@ export default function BatchReadTool() {
             htmlFor="batch-read-contract"
             className="block text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]"
           >
-            {mode === "multi_method" ? "[CONTRACT]" : "[SOURCE_CONTRACT]"}
+            {mode === "multi_method" ? t("[CONTRACT]") : t("[SOURCE_CONTRACT]")}
           </label>
           <select
             id="batch-read-contract"
@@ -460,7 +465,7 @@ export default function BatchReadTool() {
             className="terminal-input cursor-pointer text-[13px]"
             disabled={contractsLoading || running}
           >
-            <option value="">{contractsLoading ? "加载中…" : "选择已保存合约…"}</option>
+            <option value="">{contractsLoading ? t("加载中…") : t("选择已保存合约…")}</option>
             {contracts.map((contract) => (
               <option key={contract.id} value={String(contract.id)}>
                 {contract.name} ({shortAddress(contract.address)})
@@ -469,17 +474,17 @@ export default function BatchReadTool() {
           </select>
           {!chainId && (
             <p className="text-[10px] text-[var(--terminal-text-secondary)]">
-              请先连接钱包以加载当前链的已保存合约。
+              {t("请先连接钱包以加载当前链的已保存合约。")}
             </p>
           )}
           {chainId && !contractsLoading && contracts.length === 0 && (
             <p className="text-[10px] text-[var(--terminal-text-secondary)]">
-              当前链还没有已保存的合约。
+              {t("当前链还没有已保存的合约。")}
             </p>
           )}
           {ifaceState.error && (
             <p className="break-all text-[10px] text-[var(--terminal-red)]" role="alert">
-              [ABI_ERROR] {ifaceState.error}
+              {t("[ABI_ERROR]")} {ifaceState.error}
             </p>
           )}
         </section>
@@ -488,22 +493,22 @@ export default function BatchReadTool() {
           <section className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [READ_METHODS] ({readMethods.length})
+                {t("[READ_METHODS] (")}{readMethods.length})
               </p>
               {selectedMethodSelectors.length > 0 && (
                 <span className="terminal-badge shrink-0">
-                  已选 {selectedMethodSelectors.length}
+                  {t("已选")} {selectedMethodSelectors.length}
                 </span>
               )}
             </div>
             <div className="border border-[var(--terminal-separator)]">
               {!selectedContract ? (
                 <p className="px-2.5 py-3 text-[12px] text-[var(--terminal-text-secondary)]">
-                  先选择上方合约。
+                  {t("先选择上方合约。")}
                 </p>
               ) : readMethods.length === 0 ? (
                 <p className="px-2.5 py-3 text-[12px] text-[var(--terminal-text-secondary)]">
-                  该合约没有可读取的 view/pure 方法。
+                  {t("该合约没有可读取的 view/pure 方法。")}
                 </p>
               ) : (
                 readMethods.map((method, index) => {
@@ -519,14 +524,13 @@ export default function BatchReadTool() {
                           checked={checked}
                           onChange={() => toggleMethod(abiSelector(method))}
                           className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--terminal-blue)]"
-                          aria-label={`选择方法 ${method.name}`}
+                          aria-label={t("选择方法 {0}", method.name)}
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block break-all font-mono text-[12px] text-[var(--terminal-text)]">
                             {method.name}
                             <span className="ml-1.5 font-sans text-[10px] text-[var(--terminal-text-secondary)]">
-                              ({method.inputs.length} params)
-                            </span>
+                              ({method.inputs.length} {t("params)")}</span>
                           </span>
                           <span className="mt-0.5 block break-all font-mono text-[10px] text-[var(--terminal-text-secondary)]">
                             {abiSelector(method)}
@@ -551,7 +555,7 @@ export default function BatchReadTool() {
           <>
             <section className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [SOURCE_METHOD]
+                {t("[SOURCE_METHOD]")}
               </p>
               <select
                 id="batch-read-source-method"
@@ -560,20 +564,19 @@ export default function BatchReadTool() {
                 onChange={(event) => handleSourceMethodChange(event.target.value)}
                 className="terminal-input cursor-pointer text-[13px]"
                 disabled={!selectedContract || readMethods.length === 0 || running}
-                aria-label="选择要跨合约调用的读取方法"
+                aria-label={t("选择要跨合约调用的读取方法")}
               >
-                <option value="">选择读取方法…</option>
+                <option value="">{t("选择读取方法…")}</option>
                 {readMethods.map((method) => (
                   <option key={abiSelector(method)} value={abiSelector(method)}>
-                    {method.name} ({method.inputs.length} params)
-                  </option>
+                    {method.name} ({method.inputs.length} {t("params)")}</option>
                 ))}
               </select>
 
               {sourceMethod && sourceMethod.inputs.length > 0 && (
                 <div className="space-y-2 border border-[var(--terminal-separator)] p-2.5">
                   <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                    [PARAMS]
+                    {t("[PARAMS]")}
                   </p>
                   {sourceMethod.inputs.map((input, index) => (
                     <AbiParamInput key={index} index={index} input={input} id={`mc-param-${index}`} value={sharedParams[index] ?? ""} onChange={(value) => setSharedParam(index, value)} showError={showParamErrors} />
@@ -585,7 +588,7 @@ export default function BatchReadTool() {
             <section className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                  [TARGET_CONTRACTS] ({selectedTargetIds.length}/{contracts.length})
+                  {t("[TARGET_CONTRACTS] (")}{selectedTargetIds.length}/{contracts.length})
                 </p>
                 <button
                   type="button"
@@ -593,13 +596,13 @@ export default function BatchReadTool() {
                   disabled={contracts.length === 0 || running}
                   className="terminal-btn terminal-btn-secondary shrink-0 px-2 py-0.5 text-[10px] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {allTargetsSelected ? "取消全选" : "全选"}
+                  {allTargetsSelected ? t("取消全选") : t("全选")}
                 </button>
               </div>
               <div className="max-h-[180px] overflow-y-auto border border-[var(--terminal-separator)]">
                 {contracts.length === 0 ? (
                   <p className="px-2.5 py-3 text-[12px] text-[var(--terminal-text-secondary)]">
-                    当前链没有已保存的合约。
+                    {t("当前链没有已保存的合约。")}
                   </p>
                 ) : (
                   contracts.map((contract, index) => (
@@ -614,7 +617,7 @@ export default function BatchReadTool() {
                         checked={selectedTargetIds.includes(contract.id)}
                         onChange={() => toggleTarget(contract.id)}
                         className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--terminal-blue)]"
-                        aria-label={`选择合约 ${contract.name}`}
+                        aria-label={t("选择合约 {0}", contract.name)}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[12px] text-[var(--terminal-text)]">
@@ -646,7 +649,7 @@ export default function BatchReadTool() {
                   className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white"
                   aria-hidden="true"
                 />
-                <span>读取中…</span>
+                <span>{t("读取中…")}</span>
               </>
             ) : (
               <>
@@ -661,25 +664,24 @@ export default function BatchReadTool() {
               onClick={() => setResults([])}
               className="terminal-btn terminal-btn-secondary shrink-0 px-3"
             >
-              清空
+              {t("清空")}
             </button>
           )}
         </div>
 
         {multicallAddress && (
           <p className="break-all text-[10px] leading-relaxed text-[var(--terminal-text-secondary)]">
-            Multicall3 {shortAddress(multicallAddress)} · 所有读取合并为一次 aggregate3 调用
-          </p>
+            Multicall3 {shortAddress(multicallAddress)} {t("· 所有读取合并为一次 aggregate3 调用")}</p>
         )}
 
         {results.length > 0 && (
           <section className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [RESULTS]
+                {t("[RESULTS]")}
               </p>
               <span className="terminal-badge shrink-0">
-                成功 {successCount} / 失败 {failureCount}
+                {t("成功")} {successCount} {t("/ 失败")} {failureCount}
               </span>
             </div>
             <div className="border border-[var(--terminal-separator)]">
@@ -699,7 +701,7 @@ export default function BatchReadTool() {
                             : "border-[var(--terminal-red)]/40 text-[var(--terminal-red)]"
                         }`}
                       >
-                        {result.success ? "成功" : "失败"}
+                        {result.success ? t("成功") : t("失败")}
                       </span>
                       <span className="min-w-0 break-all font-mono text-[12px] text-[var(--terminal-text)]">
                         {result.label}
@@ -708,13 +710,13 @@ export default function BatchReadTool() {
                     {result.success && (
                       <button
                         type="button"
-                        onClick={() => copyResultValue(result.value, decimals)}
+                        onClick={() => copyResultValue(t, result.value, decimals)}
                         className="shrink-0 border border-transparent p-0.5 text-[var(--terminal-text-secondary)] transition-colors hover:border-[var(--terminal-separator)] hover:bg-[var(--terminal-fill)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
-                        aria-label={`复制 ${result.label} 的读取结果`}
+                        aria-label={t("复制 {0} 的读取结果", result.label)}
                         data-tooltip={
                           formatValueForDecimals(result.value ?? "", decimals) !== null
-                            ? "复制转换值"
-                            : "复制原始结果"
+                            ? t("复制转换值")
+                            : t("复制原始结果")
                         }
                       >
                         <Copy size={11} aria-hidden="true" />
@@ -734,7 +736,7 @@ export default function BatchReadTool() {
                       />
                     ) : (
                       <span className="text-[var(--terminal-red)]">
-                        {result.error || "未知错误"}
+                        {result.error || t("未知错误")}
                       </span>
                     )}
                   </div>

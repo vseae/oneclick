@@ -54,7 +54,7 @@ const contractSelectionSchema = z.object({
 });
 
 export function assertContractSelection(value: unknown) {
-  const result = contractSelectionSchema.safeParse(value);
+  const result = contractSelectionSchema.safeParse(value, { error: () => "合约选择无效" });
   if (!result.success) throw new Error(result.error.issues[0]?.message ?? "合约选择无效");
   return result.data;
 }
@@ -68,7 +68,7 @@ function firstIssue(error: z.ZodError): string {
 
 /** Throws a human-readable Error; used by the SQLite store so every API route is covered. */
 export function assertContractInput(value: unknown): ContractInput {
-  const result = contractUpsertSchema.safeParse(value);
+  const result = contractUpsertSchema.safeParse(value, { error: () => "合约参数无效" });
   if (!result.success) {
     throw new Error(firstIssue(result.error));
   }
@@ -77,7 +77,7 @@ export function assertContractInput(value: unknown): ContractInput {
 
 /** Throws a human-readable Error; used by PATCH /api/contracts/[id]. */
 export function assertContractUpdate(value: unknown): ContractUpdateInput {
-  const result = contractUpdateSchema.safeParse(value);
+  const result = contractUpdateSchema.safeParse(value, { error: () => "合约参数无效" });
   if (!result.success) {
     throw new Error(firstIssue(result.error));
   }

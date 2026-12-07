@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useContext, type ReactNode } from "react";
 import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { ToolChromeContext } from "@/components/tools/tool-chrome";
@@ -11,6 +12,7 @@ interface ToolHeaderProps {
 }
 
 export default function ToolHeader({ title, subtitle, action }: ToolHeaderProps) {
+  const { t } = useLanguage();
   const chrome = useContext(ToolChromeContext);
 
   return (
@@ -20,9 +22,10 @@ export default function ToolHeader({ title, subtitle, action }: ToolHeaderProps)
           <button
             type="button"
             onClick={chrome.onBack}
+            data-tool-back
             className="side-icon h-8 w-8 shrink-0"
-            aria-label="返回全部工具"
-            data-tooltip="全部工具"
+            aria-label={t("返回全部工具")}
+            data-tooltip={t("全部工具")}
           >
             <ArrowLeft size={16} aria-hidden="true" />
           </button>
@@ -39,8 +42,8 @@ export default function ToolHeader({ title, subtitle, action }: ToolHeaderProps)
             type="button"
             onClick={chrome.onExpand}
             className="side-icon h-8 w-8 shrink-0"
-            aria-label={chrome.expanded ? "收起工具" : "展开工具"}
-            data-tooltip={chrome.expanded ? "收起工具" : "展开工具"}
+            aria-label={chrome.expanded ? t("收起工具") : t("展开工具")}
+            data-tooltip={chrome.expanded ? t("收起工具") : t("展开工具")}
           >
             {chrome.expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           </button>

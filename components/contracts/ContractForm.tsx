@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,19 +34,20 @@ function parseChainId(input: string | number | undefined): number | null {
   return Number.isSafeInteger(chainId) && chainId > 0 ? chainId : null;
 }
 
-function describeAbiMatch(target: ContractAbiLookupTarget) {
-  return target.match?.source ?? (target.unavailable ? "查询暂不可用" : "未找到已验证 ABI");
+function describeAbiMatch(t: Translate, target: ContractAbiLookupTarget) {
+  return target.match?.source ?? (target.unavailable ? t("查询暂不可用") : t("未找到已验证 ABI"));
 }
 
-function parseJsonText(text: string): unknown {
+function parseJsonText(t: Translate, text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error("JSON 格式错误，请检查输入");
+    throw new Error(t("JSON 格式错误，请检查输入"));
   }
 }
 
 export default function ContractForm({ onSuccess, defaultChainId }: ContractFormProps) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [useCustomChain, setUseCustomChain] = useState(false);
@@ -75,9 +78,10 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
   const directoryId = directory?.chainId === directoryChainId ? directory?.id : undefined;
   const parsedAddress = contractAddressSchema.safeParse(addressInput);
   const lookupAddress = parsedAddress.success ? parsedAddress.data.toLowerCase() : "";
-  const addressError = form.formState.errors.address?.message;
+  const rawAddressError = form.formState.errors.address?.message;
+  const addressError = rawAddressError && t(rawAddressError);
   const addressHint = addressError ?? (addressInput?.trim() && !lookupAddress
-    ? "合约地址需以 0x 开头，后面是 40 位十六进制字符。"
+    ? t("合约地址需以 0x 开头，后面是 40 位十六进制字符。")
     : undefined);
   const lookupKey = `${lookupChainId}:${lookupAddress}`;
   const singleModeOpen = open && !batchMode;
@@ -109,7 +113,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
     : automaticChoice;
   const abiMatch = result?.[chosenKind]?.match;
   const abiText = manualAbi ?? (abiMatch ? JSON.stringify(abiMatch.abi, null, 2) : "");
-  const abiErrorMessage = abiError?.value === abiText ? abiError.message : undefined;
+  const abiErrorMessage = abiError?.value === abiText ? t(abiError.message) : undefined;
   const lookupName = (result?.implementation ?? result?.contract)?.match?.name ?? "";
 
   useEffect(() => {
@@ -120,14 +124,14 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
 
   const resolveChainId = (value?: string) => {
     const chainId = parseChainId(value || defaultChainId);
-    if (chainId === null) throw new Error("链 ID 必须是正整数");
+    if (chainId === null) throw new Error(t("链 ID 必须是正整数"));
     return chainId;
   };
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     let abi: ReturnType<typeof parseAbiText>;
     try {
-      if (!abiText.trim()) throw new Error("请输入 ABI");
+      if (!abiText.trim()) throw new Error(t("请输入 ABI"));
       abi = parseAbiText(abiText);
     } catch (error) {
       setAbiError({ value: abiText, message: error instanceof Error ? error.message : "ABI 无效" });
@@ -144,7 +148,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
         directoryId: directory?.chainId === chainId ? directory.id : undefined,
       });
       await onSuccess();
-      toast.success(updated ? "合约已更新" : "合约添加成功");
+      toast.success(updated ? t("合约已更新") : t("合约添加成功"));
       setOpen(false);
       nameEdited.current = false;
       form.reset({ name: "", address: "", chainId: defaultChainId ? String(defaultChainId) : "" });
@@ -152,7 +156,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
       setAbiError(null);
       setAbiChoice(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "添加失败");
+      toast.error(error instanceof Error ? t(error.message) : t("添加失败"));
     } finally {
       setLoading(false);
     }
@@ -161,7 +165,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
   const onBatchSubmit = async () => {
     setLoading(true);
     try {
-      const contracts = parseContractImportPayload(parseJsonText(batchJson), {
+      const contracts = parseContractImportPayload(parseJsonText(t, batchJson), {
         defaultChainId: resolveChainId(),
         sourceName: "batch-json",
         directoryId,
@@ -174,19 +178,19 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
       await onSuccess();
 
       if (!success) {
-        toast.error(`添加失败（0/${contracts.length}）`, {
-          description: failures[0]?.error ?? "没有合约被导入",
+        toast.error(t("添加失败（0/{0}）", contracts.length), {
+          description: failures[0]?.error ?? t("没有合约被导入"),
         });
         return;
       }
 
-      toast.success(`成功添加 ${success}/${contracts.length} 个合约`, failures.length
-        ? { description: `${failures.length} 个失败：${failures[0].error ?? "添加失败"}` }
+      toast.success(t("成功添加 {0}/{1} 个合约", success, contracts.length), failures.length
+        ? { description: t("{0} 个失败：{1}", failures.length, failures[0].error ?? t("添加失败")) }
         : undefined);
       setOpen(false);
       setBatchJson("");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "批量添加失败");
+      toast.error(error instanceof Error ? t(error.message) : t("批量添加失败"));
     } finally {
       setLoading(false);
     }
@@ -210,7 +214,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
         onClick={() => { setDirectory(undefined); setOpen(true); }}
       >
         <Plus size={14} aria-hidden="true" />
-        <span>添加合约</span>
+        <span>{t("添加合约")}</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -219,25 +223,25 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
           initialFocus={batchMode ? undefined : addressRef}
           showCloseButton={false}
         >
-          <DialogTitle className="sr-only">添加合约</DialogTitle>
-          <DialogDescription className="sr-only">添加单个合约或批量导入合约。</DialogDescription>
+          <DialogTitle className="sr-only">{t("添加合约")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("添加单个合约或批量导入合约。")}</DialogDescription>
 
           <div className="flex items-center justify-between border-b border-[var(--terminal-separator)] p-5">
             <div className="flex items-center gap-3">
-              <span className="terminal-section-title">添加合约</span>
+              <span className="terminal-section-title">{t("添加合约")}</span>
               <button
                 type="button"
                 onClick={() => setBatchMode(!batchMode)}
                 className="cursor-pointer text-[12px] text-[var(--terminal-blue)] hover:underline"
               >
-                {batchMode ? "切换为单个添加" : "切换为批量添加"}
+                {batchMode ? t("切换为单个添加") : t("切换为批量添加")}
               </button>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] transition-colors hover:bg-[var(--terminal-separator)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
-              aria-label="关闭"
+              aria-label={t("关闭")}
             >
               <X size={14} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
             </button>
@@ -248,7 +252,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
               {directoryField}
               <div>
                 <label htmlFor="batch-json" className="mb-1.5 block text-[13px] font-medium text-[var(--terminal-text-secondary)]">
-                  批量合约 JSON
+                  {t("批量合约 JSON")}
                 </label>
                 <textarea
                   id="batch-json"
@@ -261,15 +265,15 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
                   autoComplete="off"
                 />
                 <p className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]">
-                  支持数组或单个对象；chainId 缺省时使用合约目录当前选择的网络。
+                  {t("支持数组或单个对象；chainId 缺省时使用合约目录当前选择的网络。")}
                 </p>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" className="terminal-btn terminal-btn-secondary" onClick={() => setOpen(false)}>
-                  取消
+                  {t("取消")}
                 </button>
                 <button type="button" className="terminal-btn terminal-btn-primary" onClick={() => void onBatchSubmit()} disabled={loading}>
-                  {loading ? "Importing..." : "IMPORT_BATCH"}
+                  {loading ? t("Importing...") : t("IMPORT_BATCH")}
                 </button>
               </div>
             </div>
@@ -277,7 +281,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 p-5">
               <div>
                 <label htmlFor="contract-address" className="mb-1.5 block text-[13px] font-medium text-[var(--terminal-text-secondary)]">
-                  合约地址
+                  {t("合约地址")}
                 </label>
                 <input
                   {...addressField}
@@ -307,47 +311,47 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label htmlFor="contract-chainId" className="text-[13px] font-medium text-[var(--terminal-text-secondary)]">
-                    链 ID
+                    {t("链 ID")}
                   </label>
                   <button
                     type="button"
                     onClick={() => setUseCustomChain(!useCustomChain)}
                     className="cursor-pointer text-[12px] text-[var(--terminal-blue)] hover:underline"
                   >
-                    {useCustomChain ? "选择预设" : "自定义"}
+                    {useCustomChain ? t("选择预设") : t("自定义")}
                   </button>
                 </div>
                 {useCustomChain ? (
                   <input {...form.register("chainId")} id="contract-chainId" className="terminal-input" placeholder={defaultChainId ? String(defaultChainId) : "1…"} type="number" inputMode="numeric" autoComplete="off" />
                 ) : (
                   <select {...form.register("chainId")} id="contract-chainId" className="terminal-input">
-                    <option value="">选择网络</option>
+                    <option value="">{t("选择网络")}</option>
                     {SUPPORTED_CHAINS.map((chain) => (
                       <option key={chain.id} value={chain.id}>{chain.name}</option>
                     ))}
                     {defaultChainId && !SUPPORTED_CHAINS.some((chain) => chain.id === defaultChainId) && (
-                      <option value={defaultChainId}>Chain {defaultChainId}</option>
+                      <option value={defaultChainId}>{t("Chain")} {defaultChainId}</option>
                     )}
                   </select>
                 )}
                 {form.formState.errors.chainId && (
-                  <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{form.formState.errors.chainId.message}</p>
+                  <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{t(form.formState.errors.chainId.message ?? "合约参数无效")}</p>
                 )}
               </div>
 
               <div>
                 <label htmlFor="contract-name" className="mb-1.5 block text-[13px] font-medium text-[var(--terminal-text-secondary)]">
-                  合约名称
+                  {t("合约名称")}
                 </label>
                 <input
                   {...form.register("name", { onChange: () => { nameEdited.current = true; } })}
                   id="contract-name"
                   className="terminal-input"
-                  placeholder="例如: USDT…"
+                  placeholder={t("例如: USDT…")}
                   autoComplete="off"
                 />
                 {form.formState.errors.name && (
-                  <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{form.formState.errors.name.message}</p>
+                  <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{t(form.formState.errors.name.message ?? "请输入合约名称")}</p>
                 )}
               </div>
 
@@ -360,7 +364,7 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
                 {result?.implementation && (
                   <div className="mb-2 space-y-1.5">
                     <select
-                      aria-label="ABI 来源"
+                      aria-label={t("ABI 来源")}
                       className="terminal-input"
                       value={manualAbi === null && abiMatch ? chosenKind : ""}
                       onChange={(event) => {
@@ -369,16 +373,16 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
                         setManualAbi(null);
                       }}
                     >
-                      <option value="" disabled>{manualAbi === null ? "暂无可用 ABI" : "手动输入"}</option>
+                      <option value="" disabled>{manualAbi === null ? t("暂无可用 ABI") : t("手动输入")}</option>
                       <option value="implementation" disabled={!result.implementation.match}>
-                        实现合约 ABI（{describeAbiMatch(result.implementation)}）
+                        {t("实现合约 ABI（")}{describeAbiMatch(t, result.implementation)}）
                       </option>
                       <option value="contract" disabled={!result.contract.match}>
-                        代理合约 ABI（{describeAbiMatch(result.contract)}）
+                        {t("代理合约 ABI（")}{describeAbiMatch(t, result.contract)}）
                       </option>
                     </select>
                     <p className="break-all font-mono text-[11px] text-[var(--terminal-text-secondary)]">
-                      实现地址 {result.implementation.address}
+                      {t("实现地址")} {result.implementation.address}
                     </p>
                   </div>
                 )}
@@ -397,17 +401,17 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
                   <p className="mt-1 text-[12px] text-[var(--terminal-red)]" role="alert">{abiErrorMessage}</p>
                 )}
                 {supportedChains.isError && lookupAddress && lookupChainId > 0 && (
-                  <p className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]" role="status">自动获取 ABI 暂不可用，可以手动粘贴。</p>
+                  <p className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]" role="status">{t("自动获取 ABI 暂不可用，可以手动粘贴。")}</p>
                 )}
                 {canLookup && (
                   <div className="mt-1 text-[11px] text-[var(--terminal-text-secondary)]" role="status">
-                    {abiLookup.isFetching ? "正在获取 ABI…" : abiLookup.isError ? "获取 ABI 失败，可以手动粘贴。" : null}
+                    {abiLookup.isFetching ? t("正在获取 ABI…") : abiLookup.isError ? t("获取 ABI 失败，可以手动粘贴。") : null}
                     {result && !result.implementation && (
                       abiMatch && manualAbi !== null ? (
                         <button type="button" className="cursor-pointer text-[var(--terminal-blue)] hover:underline" onClick={() => setManualAbi(null)}>
-                          使用查询结果（{abiMatch.source}）
+                          {t("使用查询结果（")}{abiMatch.source}）
                         </button>
-                      ) : <p>{describeAbiMatch(result.contract)}</p>
+                      ) : <p>{describeAbiMatch(t, result.contract)}</p>
                     )}
                   </div>
                 )}
@@ -415,10 +419,10 @@ export default function ContractForm({ onSuccess, defaultChainId }: ContractForm
 
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" className="terminal-btn terminal-btn-secondary" onClick={() => setOpen(false)}>
-                  取消
+                  {t("取消")}
                 </button>
                 <button type="submit" className="terminal-btn terminal-btn-primary" disabled={loading}>
-                  {loading ? "Saving..." : "SAVE"}
+                  {loading ? t("Saving...") : t("SAVE")}
                 </button>
               </div>
             </form>

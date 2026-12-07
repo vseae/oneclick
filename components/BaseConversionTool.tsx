@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useMemo, useState } from "react";
 import { useSpring, animated } from "react-spring";
 import ConvertField from "@/components/tools/ConvertField";
@@ -11,6 +12,7 @@ const DEFAULT_VALUE = "0xff";
 
 /** Four-way conversion between binary, octal, decimal and hexadecimal. */
 export default function BaseConversionTool() {
+  const { t } = useLanguage();
   const [activeKey, setActiveKey] = useState<BaseField["key"]>(DEFAULT_FIELD);
   const [draft, setDraft] = useState(DEFAULT_VALUE);
 
@@ -22,8 +24,8 @@ export default function BaseConversionTool() {
 
   const active = BASE_FIELDS.find((field) => field.key === activeKey) ?? BASE_FIELDS[0];
   const parsed = useMemo(
-    () => (draft.trim() === "" ? null : parseBaseValue(draft, active.radix)),
-    [draft, active.radix]
+    () => (draft.trim() === "" ? null : parseBaseValue(draft, active.radix, t)),
+    [draft, active.radix, t]
   );
   const value = parsed?.ok ? parsed.value : null;
   const activeError = parsed && !parsed.ok ? parsed.error : null;
@@ -46,17 +48,15 @@ export default function BaseConversionTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="进制转换"
-        subtitle="二进制 / 八进制 / 十进制 / 十六进制四向联动"
+        title={t("进制转换")}
+        subtitle={t("二进制 / 八进制 / 十进制 / 十六进制四向联动")}
       />
 
       <div className="terminal-panel-body space-y-3">
         <p className="text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-          支持 <code className="font-mono text-[var(--terminal-text)]">0x</code> /{" "}
+          {t("支持")} <code className="font-mono text-[var(--terminal-text)]">0x</code> /{" "}
           <code className="font-mono text-[var(--terminal-text)]">0b</code> /{" "}
-          <code className="font-mono text-[var(--terminal-text)]">0o</code> 前缀与下划线分隔符，
-          任意长度（BigInt）不丢精度。
-        </p>
+          <code className="font-mono text-[var(--terminal-text)]">0o</code> {t("前缀与下划线分隔符， 任意长度（BigInt）不丢精度。")}</p>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {BASE_FIELDS.map((field) => (
@@ -77,7 +77,7 @@ export default function BaseConversionTool() {
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[var(--terminal-separator)] pt-3 text-[10px] text-[var(--terminal-text-secondary)]">
-          <span>{value === null ? "—" : `${byteLength} 字节 / ${bitLength} 位`}</span>
+          <span>{value === null ? "—" : t("{0} 字节 / {1} 位", byteLength, bitLength)}</span>
           <button
             type="button"
             onClick={() => {
@@ -86,7 +86,7 @@ export default function BaseConversionTool() {
             }}
             className="terminal-btn terminal-btn-secondary shrink-0 px-2.5 py-1.5 text-[10px]"
           >
-            RESET
+            {t("重置")}
           </button>
         </div>
       </div>

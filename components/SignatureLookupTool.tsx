@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { Search, Database, Globe, AlertTriangle, Copy } from "lucide-react";
@@ -14,11 +16,11 @@ import {
   type SignatureLookupResult,
 } from "@/lib/signature-lookup";
 
-function candidateKindLabel(kind: SignatureCandidateKind): string {
-  if (kind === "event") return "事件";
+function candidateKindLabel(t: Translate, kind: SignatureCandidateKind): string {
+  if (kind === "event") return t("事件");
   if (kind === "error") return "Error";
-  if (kind === "ambiguous") return "函数/Error";
-  return "函数";
+  if (kind === "ambiguous") return t("函数/Error");
+  return t("函数");
 }
 
 function candidateKindClass(kind: SignatureCandidateKind): string {
@@ -35,17 +37,18 @@ function candidateKindClass(kind: SignatureCandidateKind): string {
 }
 
 function CandidateKindBadge({ kind }: { kind: SignatureCandidateKind }) {
+  const { t } = useLanguage();
   return (
     <span
       className={`shrink-0 border px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] ${candidateKindClass(kind)}`}
     >
-      {candidateKindLabel(kind)}
+      {candidateKindLabel(t, kind)}
     </span>
   );
 }
 
-function sourceLabel(source: SignatureCandidate["source"]): string {
-  if (source === "local") return "本地 ABI";
+function sourceLabel(t: Translate, source: SignatureCandidate["source"]): string {
+  if (source === "local") return t("本地 ABI");
   if (source === "4byte") return "4byte.directory";
   return "4byte.sourcify.dev";
 }
@@ -67,13 +70,14 @@ function sourceLink(source: SignatureCandidate["source"], normalizedHex: string)
   return null;
 }
 
-function sourceErrorLabel(source: SignatureLookupError["source"]): string {
-  if (source === "local") return "本地 ABI";
+function sourceErrorLabel(t: Translate, source: SignatureLookupError["source"]): string {
+  if (source === "local") return t("本地 ABI");
   if (source === "4byte") return "4byte.directory";
   return "4byte.sourcify.dev";
 }
 
 export default function SignatureLookupTool() {
+  const { t } = useLanguage();
   const { chainId } = useAccount();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -103,19 +107,19 @@ export default function SignatureLookupTool() {
   const copySignature = async (signature: string) => {
     try {
       await navigator.clipboard.writeText(signature);
-      toast.success("已复制签名");
+      toast.success(t("已复制签名"));
     } catch {
-      toast.error("复制失败，请手动选择文本复制");
+      toast.error(t("复制失败，请手动选择文本复制"));
     }
   };
 
   const handleLookup = async () => {
     if (!input.trim()) {
-      toast.error("请输入签名或 Topic");
+      toast.error(t("请输入签名或 Topic"));
       return;
     }
     if (!chainId) {
-      toast.error("请先连接钱包并选择网络");
+      toast.error(t("请先连接钱包并选择网络"));
       return;
     }
 
@@ -126,12 +130,12 @@ export default function SignatureLookupTool() {
       const data = await lookupSignatureCandidates(input, chainId);
       setResult(data);
       if (data.candidates.length === 0) {
-        toast.warning("未找到匹配签名");
+        toast.warning(t("未找到匹配签名"));
       } else {
-        toast.success(`找到 ${data.candidates.length} 条候选签名`);
+        toast.success(t("找到 {0} 条候选签名", data.candidates.length));
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? t(error.message) : String(error);
       setResult(null);
       setQueryError(message);
       toast.error(message);
@@ -149,14 +153,14 @@ export default function SignatureLookupTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="签名反查"
-        subtitle="根据 4 字节选择器或 32 字节 Topic 反查函数/事件签名"
+        title={t("签名反查")}
+        subtitle={t("根据 4 字节选择器或 32 字节 Topic 反查函数/事件签名")}
       />
 
       <div className="terminal-panel-body space-y-4">
         <div className="space-y-3 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3">
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-            [INPUT_SIGNATURE]
+            {t("[INPUT_SIGNATURE]")}
           </p>
           <div className="relative">
             <Search
@@ -169,9 +173,9 @@ export default function SignatureLookupTool() {
               type="text"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="示例: 0xa9059cbb 或 0xddf252ad..."
+              placeholder={t("示例: 0xa9059cbb 或 0xddf252ad...")}
               className="terminal-input terminal-input-search font-mono text-[13px]"
-              aria-label="输入签名或 Topic"
+              aria-label={t("输入签名或 Topic")}
               autoComplete="off"
               spellCheck={false}
               onKeyDown={(event) => {
@@ -182,7 +186,7 @@ export default function SignatureLookupTool() {
             />
           </div>
           <p className="text-[11px] text-[var(--terminal-text-secondary)]">
-            支持 0x + 8 位函数/Error 选择器，或 0x + 64 位事件 Topic。
+            {t("支持 0x + 8 位函数/Error 选择器，或 0x + 64 位事件 Topic。")}
           </p>
         </div>
 
@@ -194,7 +198,7 @@ export default function SignatureLookupTool() {
             disabled={loading}
           >
             <Search size={14} aria-hidden="true" />
-            <span>{loading ? "查询中…" : "开始反查"}</span>
+            <span>{loading ? t("查询中…") : t("开始反查")}</span>
           </button>
           <button
             type="button"
@@ -202,7 +206,7 @@ export default function SignatureLookupTool() {
             className="terminal-btn terminal-btn-secondary"
             disabled={loading}
           >
-            清空
+            {t("清空")}
           </button>
         </div>
 
@@ -219,28 +223,29 @@ export default function SignatureLookupTool() {
           <div className="space-y-4">
             <div className="space-y-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 text-[12px]">
               <p className="text-[var(--terminal-text-secondary)]">
-                类型:{" "}
+                {t("类型:")}{" "}
                 <span className="font-medium text-[var(--terminal-text)]">
-                  {result.normalized.kind === "event" ? "Event Topic" : "Function / Error Selector"}
+                  {result.normalized.kind === "event" ? t("Event Topic") : t("Function / Error Selector")}
                 </span>
               </p>
               <p className="break-all font-mono text-[var(--terminal-text-secondary)]">
-                规范化签名: <span className="text-[var(--terminal-text)]">{result.normalized.hex}</span>
+                {t("规范化签名:")} <span className="text-[var(--terminal-text)]">{result.normalized.hex}
+              </span>
               </p>
               {result.normalized.kind === "function" && (
                 <p className="text-[11px] text-[var(--terminal-text-secondary)]">
-                  4 字节选择器在远端无法区分函数与 Error，标为“函数/Error”；本地 ABI 可精确识别。
+                  {t("4 字节选择器在远端无法区分函数与 Error，标为“函数/Error”；本地 ABI 可精确识别。")}
                 </p>
               )}
             </div>
 
             <section className="space-y-2">
               <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [LOCAL_MATCH]
+                {t("[LOCAL_MATCH]")}
               </h3>
               {grouped.local.length === 0 ? (
                 <p className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 text-[13px] text-[var(--terminal-text-secondary)]">
-                  本地未匹配到签名
+                  {t("本地未匹配到签名")}
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--terminal-separator)] border border-[var(--terminal-separator)]">
@@ -262,7 +267,7 @@ export default function SignatureLookupTool() {
                         type="button"
                         className="terminal-btn terminal-btn-secondary h-7 shrink-0 px-2"
                         onClick={() => void copySignature(item.name)}
-                        aria-label={`复制签名 ${item.name}`}
+                        aria-label={t("复制签名 {0}", item.name)}
                       >
                         <Copy size={12} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
                       </button>
@@ -274,11 +279,11 @@ export default function SignatureLookupTool() {
 
             <section className="space-y-2">
               <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--terminal-text-secondary)]">
-                [REMOTE_MATCH]
+                {t("[REMOTE_MATCH]")}
               </h3>
               {grouped.remote.length === 0 ? (
                 <p className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 text-[13px] text-[var(--terminal-text-secondary)]">
-                  远端未匹配到签名
+                  {t("远端未匹配到签名")}
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--terminal-separator)] border border-[var(--terminal-separator)]">
@@ -289,7 +294,7 @@ export default function SignatureLookupTool() {
                         <div className="mb-1 flex flex-wrap items-center gap-2">
                           {sourceIcon(item.source)}
                           <span className="text-[11px] uppercase tracking-[0.06em] text-[var(--terminal-text-secondary)]">
-                            {sourceLabel(item.source)}
+                            {sourceLabel(t, item.source)}
                           </span>
                           <CandidateKindBadge kind={item.kind} />
                         </div>
@@ -301,7 +306,7 @@ export default function SignatureLookupTool() {
                             onClick={() => void copySignature(item.name)}
                           >
                             <Copy size={11} aria-hidden="true" />
-                            <span>复制</span>
+                            <span>{t("复制")}</span>
                           </button>
                           {link && (
                             <a
@@ -310,7 +315,7 @@ export default function SignatureLookupTool() {
                               rel="noopener noreferrer"
                               className="text-[11px] text-[var(--terminal-blue)] underline underline-offset-2"
                             >
-                              查看来源
+                              {t("查看来源")}
                             </a>
                           )}
                         </div>
@@ -325,11 +330,11 @@ export default function SignatureLookupTool() {
               <div className="space-y-1 border border-[var(--terminal-orange)]/40 bg-[var(--terminal-orange)]/5 p-3 text-[12px]">
                 <div className="flex items-center gap-1.5 text-[var(--terminal-orange)]">
                   <AlertTriangle size={12} aria-hidden="true" />
-                  <span className="font-medium">部分来源查询失败</span>
+                  <span className="font-medium">{t("部分来源查询失败")}</span>
                 </div>
                 {result.errors.map((item, index) => (
                   <p key={`error-${index}`} className="break-all text-[var(--terminal-text-secondary)]">
-                    {sourceErrorLabel(item.source)}: {item.message}
+                    {sourceErrorLabel(t, item.source)}: {item.message}
                   </p>
                 ))}
               </div>

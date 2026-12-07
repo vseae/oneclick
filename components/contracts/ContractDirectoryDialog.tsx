@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +21,7 @@ interface ContractDirectoryDialogProps {
 }
 
 export default function ContractDirectoryDialog({ mode, directories, onClose, onSaved }: ContractDirectoryDialogProps) {
+  const { t } = useLanguage();
   const [name, setName] = useState(mode.kind === "rename" ? mode.directory.name : "");
   const [destination, setDestination] = useState(mode.kind === "move"
     ? mode.contracts.length === 1 ? String(mode.contracts[0].directoryId ?? "ungrouped") : ""
@@ -28,8 +30,8 @@ export default function ContractDirectoryDialog({ mode, directories, onClose, on
   const [saving, setSaving] = useState(false);
   const needsName = mode.kind !== "move" || destination === "new";
   const title = mode.kind === "move"
-    ? mode.contracts.length > 1 ? `批量移动 ${mode.contracts.length} 个合约` : "移动到目录"
-    : mode.kind === "rename" ? "修改目录名称" : "新建目录";
+    ? mode.contracts.length > 1 ? t("批量移动 {0} 个合约", mode.contracts.length) : t("移动到目录")
+    : mode.kind === "rename" ? t("修改目录名称") : t("新建目录");
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,10 +61,10 @@ export default function ContractDirectoryDialog({ mode, directories, onClose, on
         }
       }
       await onSaved(directoryId);
-      toast.success(mode.kind === "move" ? `已移动 ${mode.contracts.length} 个合约` : mode.kind === "rename" ? "目录名称已更新" : "目录已创建");
+      toast.success(mode.kind === "move" ? t("已移动 {0} 个合约", mode.contracts.length) : mode.kind === "rename" ? t("目录名称已更新") : t("目录已创建"));
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "保存失败");
+      setError(cause instanceof Error ? t(cause.message) : t("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -74,13 +76,13 @@ export default function ContractDirectoryDialog({ mode, directories, onClose, on
         <DialogHeader className="border-b border-[var(--terminal-separator)] p-4 pr-12">
           <DialogTitle className="text-[14px] font-medium">{title}</DialogTitle>
           <DialogDescription className="text-[11px]">
-            {mode.kind === "move" ? `为${mode.contracts.length > 1 ? `选中的 ${mode.contracts.length} 个合约` : mode.contracts[0].name}选择目标目录，也可以新建目录。` : "目录用于组织当前网络的合约。"}
+            {mode.kind === "move" ? t("为{0}选择目标目录，也可以新建目录。", mode.contracts.length > 1 ? t("选中的 {0} 个合约", mode.contracts.length) : mode.contracts[0].name) : t("目录用于组织当前网络的合约。")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="space-y-3 p-4">
           {mode.kind === "move" && (
             <div>
-              <label htmlFor="contract-directory-destination" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">目标目录</label>
+              <label htmlFor="contract-directory-destination" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("目标目录")}</label>
               <select
                 id="contract-directory-destination"
                 className="terminal-input"
@@ -88,24 +90,24 @@ export default function ContractDirectoryDialog({ mode, directories, onClose, on
                 onChange={(event) => { setDestination(event.target.value); setError(""); }}
                 disabled={saving}
               >
-                <option value="" disabled>请选择目录</option>
-                <option value="ungrouped">未分组</option>
+                <option value="" disabled>{t("请选择目录")}</option>
+                <option value="ungrouped">{t("未分组")}</option>
                 {directories.filter((directory) => directory.chainId === mode.contracts[0].chainId).map((directory) => (
                   <option key={directory.id} value={directory.id}>{directory.name}</option>
                 ))}
-                <option value="new">＋ 新建目录</option>
+                <option value="new">{t("＋ 新建目录")}</option>
               </select>
             </div>
           )}
           {needsName && (
             <div>
-              <label htmlFor="contract-directory-name" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">目录名称</label>
+              <label htmlFor="contract-directory-name" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("目录名称")}</label>
               <input
                 id="contract-directory-name"
                 className="terminal-input"
                 value={name}
                 onChange={(event) => { setName(event.target.value); setError(""); }}
-                placeholder="例如：交易合约"
+                placeholder={t("例如：交易合约")}
                 autoComplete="off"
                 disabled={saving}
                 aria-invalid={Boolean(error)}
@@ -113,11 +115,11 @@ export default function ContractDirectoryDialog({ mode, directories, onClose, on
               />
             </div>
           )}
-          {error && <p id="contract-directory-error" role="alert" className="text-[11px] text-[var(--terminal-red)]">{error}</p>}
+          {error && <p id="contract-directory-error" role="alert" className="text-[11px] text-[var(--terminal-red)]">{t(error)}</p>}
           <DialogFooter className="!m-0 !border-0 !bg-transparent !p-0 pt-2">
-            <button type="button" className="terminal-btn terminal-btn-secondary" onClick={onClose} disabled={saving}>取消</button>
+            <button type="button" className="terminal-btn terminal-btn-secondary" onClick={onClose} disabled={saving}>{t("取消")}</button>
             <button type="submit" className="terminal-btn terminal-btn-primary" disabled={saving || (mode.kind === "move" && !destination)}>
-              {saving ? "保存中…" : mode.kind === "move" ? "移动" : "保存"}
+              {saving ? t("保存中…") : mode.kind === "move" ? t("移动") : t("保存")}
             </button>
           </DialogFooter>
         </form>

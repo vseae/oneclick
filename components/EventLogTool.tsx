@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { useSpring, animated } from "react-spring";
 import { FileSearch, ScrollText } from "lucide-react";
@@ -18,6 +19,7 @@ function segmentClass(active: boolean): string {
 }
 
 export default function EventLogTool() {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<Mode>("receipt");
 
   const fadeIn = useSpring({
@@ -29,15 +31,15 @@ export default function EventLogTool() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="事件日志"
-        subtitle="按交易回执或原始 Topic / DATA 解码事件日志"
+        title={t("事件日志")}
+        subtitle={t("按交易回执或原始 Topic / DATA 解码事件日志")}
       />
 
       <div className="terminal-panel-body space-y-4">
         <div
           className="flex gap-1 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-1"
           role="tablist"
-          aria-label="事件日志模式"
+          aria-label={t("事件日志模式")}
         >
           <button
             type="button"
@@ -47,7 +49,7 @@ export default function EventLogTool() {
             onClick={() => setMode("receipt")}
           >
             <FileSearch size={13} aria-hidden="true" />
-            RECEIPT
+            {t("RECEIPT")}
           </button>
           <button
             type="button"
@@ -57,7 +59,7 @@ export default function EventLogTool() {
             onClick={() => setMode("raw")}
           >
             <ScrollText size={13} aria-hidden="true" />
-            RAW_LOG
+            {t("RAW_LOG")}
           </button>
         </div>
 

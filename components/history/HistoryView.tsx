@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import ValueDecimalsControl from "@/components/ValueDecimalsControl";
 import TransactionHash from "@/components/TransactionHash";
 
 export default function HistoryView({ chainId }: { chainId: number }) {
+  const { locale, t } = useLanguage();
   const queryClient = useQueryClient();
   const { data: history = [], isPending, error } = useHistory(chainId);
   const [methodFilter, setMethodFilter] = useState<"all" | "read" | "write">("all");
@@ -19,18 +21,18 @@ export default function HistoryView({ chainId }: { chainId: number }) {
   useEffect(() => {
     if (error) {
       console.error("获取历史失败:", error);
-      toast.error("获取历史记录失败");
+      toast.error(t("获取历史记录失败"));
     }
-  }, [error]);
+  }, [error, t]);
 
   const clearHistory = async () => {
-    if (!confirm("确定清空当前网络历史记录？")) return;
+    if (!confirm(t("确定清空当前网络历史记录？"))) return;
     try {
       await clearLocalHistory(undefined, chainId);
       queryClient.setQueryData<LocalHistoryRecord[]>(historyKeys.byChain(chainId), []);
-      toast.success("历史记录已清空");
+      toast.success(t("历史记录已清空"));
     } catch {
-      toast.error("清空失败");
+      toast.error(t("清空失败"));
     }
   };
 
@@ -43,7 +45,7 @@ export default function HistoryView({ chainId }: { chainId: number }) {
 
   const formatTime = (timestamp: string) => {
     try {
-      return new Intl.DateTimeFormat("zh-CN", {
+      return new Intl.DateTimeFormat(locale, {
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
       }).format(new Date(timestamp));
@@ -55,12 +57,12 @@ export default function HistoryView({ chainId }: { chainId: number }) {
       <div
         id="system-logs"
         role="region"
-        aria-label="系统日志"
+        aria-label={t("系统日志")}
         className="terminal-card flex scroll-mt-20 items-center justify-center p-10"
         aria-live="polite"
       >
         <div className="w-6 h-6 border-2 border-[var(--terminal-blue)] border-t-transparent rounded-full animate-spin" role="status">
-          <span className="sr-only">加载中…</span>
+          <span className="sr-only">{t("加载中…")}</span>
         </div>
       </div>
     );
@@ -70,15 +72,15 @@ export default function HistoryView({ chainId }: { chainId: number }) {
     <section
       id="system-logs"
       role="region"
-      aria-label="系统日志"
+      aria-label={t("系统日志")}
       className="terminal-card scroll-mt-20"
     >
       <div className="terminal-panel-header flex flex-wrap items-center justify-between gap-2">
-        <h2 className="terminal-section-title">日志</h2>
         <div className="flex flex-wrap items-center gap-2">
+          <h2 className="terminal-section-title">{t("日志")}</h2>
           <div
             role="group"
-            aria-label="日志筛选"
+            aria-label={t("日志筛选")}
             className="terminal-segment"
           >
             {(["all", "read", "write"] as const).map((type) => (
@@ -90,13 +92,13 @@ export default function HistoryView({ chainId }: { chainId: number }) {
                 data-active={methodFilter === type}
                 className="terminal-segment-item"
               >
-                {type === "all" ? "全部" : type === "read" ? "读取" : "写入"}
+                {type === "all" ? t("全部") : type === "read" ? t("读取") : t("写入")}
               </button>
             ))}
           </div>
           <ValueDecimalsControl />
           {history.length > 0 && (
-            <button type="button" onClick={clearHistory} className="side-icon !text-[var(--terminal-red)]" aria-label="清空日志" data-tooltip="清空日志">
+            <button type="button" onClick={clearHistory} className="side-icon !text-[var(--terminal-red)]" aria-label={t("清空日志")} data-tooltip={t("清空日志")}>
               <Trash2 size={16} aria-hidden="true" />
             </button>
           )}
@@ -113,12 +115,12 @@ export default function HistoryView({ chainId }: { chainId: number }) {
         {history.length === 0 ? (
           <div className="px-4 py-8 text-center">
             <Clock size={18} className="mx-auto mb-2 text-[var(--terminal-text-secondary)]" aria-hidden="true" />
-            <p className="text-[13px] font-medium">暂无日志</p>
-            <p className="mt-1 text-[12px] text-[var(--terminal-text-secondary)]">调用合约函数后，结果会显示在这里。</p>
+            <p className="text-[13px] font-medium">{t("暂无日志")}</p>
+            <p className="mt-1 text-[12px] text-[var(--terminal-text-secondary)]">{t("调用合约函数后，结果会显示在这里。")}</p>
           </div>
         ) : filteredHistory.length === 0 ? (
           <div className="px-4 py-8 text-center">
-            <p className="text-[13px] text-[var(--terminal-text-secondary)]">没有符合筛选条件的日志</p>
+            <p className="text-[13px] text-[var(--terminal-text-secondary)]">{t("没有符合筛选条件的日志")}</p>
           </div>
         ) : (
           <div className="divide-y divide-[var(--terminal-separator)]">
@@ -128,7 +130,7 @@ export default function HistoryView({ chainId }: { chainId: number }) {
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[14px] font-medium truncate">{item.contractName}</span>
                     <span className="shrink-0 rounded bg-[var(--terminal-fill-strong)] px-1.5 py-0.5 text-[11px] text-[var(--terminal-text-secondary)]">
-                      {item.methodType === "read" ? "读取" : "写入"}
+                      {item.methodType === "read" ? t("读取") : t("写入")}
                     </span>
                   </div>
                   <span className="text-[12px] text-[var(--terminal-text-secondary)] tabular-nums shrink-0 ml-2">
@@ -137,25 +139,25 @@ export default function HistoryView({ chainId }: { chainId: number }) {
                 </div>
                 <p className="mb-1 truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]">{item.methodName}</p>
                 {item.params.length > 0 && (
-                  <p className="truncate text-[12px] text-[var(--terminal-text-secondary)]">参数：{JSON.stringify(item.params)}</p>
+                  <p className="truncate text-[12px] text-[var(--terminal-text-secondary)]">{t("参数：")}{JSON.stringify(item.params)}</p>
                 )}
                 {item.value && (
                   <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                    金额：{formatNativeAmount(BigInt(item.value), item.chainId)}
-                    <span className="ml-1 font-mono opacity-60">({item.value} 最小单位)</span>
+                    {t("金额：")}{formatNativeAmount(BigInt(item.value), item.chainId, t)}
+                    <span className="ml-1 font-mono opacity-60">({item.value} {t("最小单位)")}</span>
                   </p>
                 )}
                 {item.result && (
                   <div className="mt-1 text-[12px] text-[var(--terminal-green)] break-all">
-                    结果：<ValueDisplay value={item.result} />
+                    {t("结果：")}<ValueDisplay value={item.result} />
                   </div>
                 )}
                 {item.error && (
-                  <p className="mt-1 break-all text-[12px] text-[var(--terminal-red)]">错误：{item.error}</p>
+                  <p className="mt-1 break-all text-[12px] text-[var(--terminal-red)]">{t("错误：")}{t(item.error)}</p>
                 )}
                 {item.txHash && (
                   <div className="text-[12px] font-mono text-[var(--terminal-text-secondary)] mt-1">
-                    Tx: <TransactionHash hash={item.txHash} chainId={item.chainId} abbreviated />
+                    {t("Tx:")} <TransactionHash hash={item.txHash} chainId={item.chainId} abbreviated />
                   </div>
                 )}
               </div>

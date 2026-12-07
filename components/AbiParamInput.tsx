@@ -1,18 +1,20 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import type { AbiParameter } from "viem";
 import { arrayParameter, parameterType } from "@/lib/abi";
 import { parseMethodParam } from "@/lib/contract-utils";
 
-function example(param: AbiParameter, budget = { remaining: 64 }): unknown {
-  if (--budget.remaining < 0) throw new Error("示例过大");
+function example(t: Translate, param: AbiParameter, budget = { remaining: 64 }): unknown {
+  if (--budget.remaining < 0) throw new Error(t("示例过大"));
   const array = arrayParameter(param);
   if (array) {
     const length = array.length ?? 1;
-    if (length > budget.remaining) throw new Error("示例过大");
-    return Array.from({ length }, () => example(array.child, budget));
+    if (length > budget.remaining) throw new Error(t("示例过大"));
+    return Array.from({ length }, () => example(t, array.child, budget));
   }
-  if (param.type === "tuple") return ("components" in param ? param.components ?? [] : []).map((item) => example(item, budget));
+  if (param.type === "tuple") return ("components" in param ? param.components ?? [] : []).map((item) => example(t, item, budget));
   if (param.type === "bool") return true;
   if (param.type === "address") return "0x0000000000000000000000000000000000000001";
   if (param.type === "string") return "hello";
@@ -28,18 +30,19 @@ export default function AbiParamInput({ input, id, index, value, onChange, showE
   onChange: (value: string) => void;
   showError: boolean;
 }) {
+  const { t } = useLanguage();
   let error: string | null = null;
   if (showError) {
-    try { parseMethodParam(input, value); } catch (err) { error = err instanceof Error ? err.message : "参数无效"; }
+    try { parseMethodParam(input, value, t); } catch (err) { error = err instanceof Error ? t(err.message) : t("参数无效"); }
   }
   let hint: string;
   try {
-    hint = input.type === "string" ? "可留空；输入按原样传入" :
+    hint = input.type === "string" ? t("可留空；输入按原样传入") :
       arrayParameter(input) || input.type === "tuple"
-        ? `示例: ${JSON.stringify(example(input))}（整数使用字符串）`
-        : `示例: ${String(example(input))}`;
+        ? t("示例: {0}（整数使用字符串）", JSON.stringify(example(t, input)))
+        : t("示例: {0}", String(example(t, input)));
   } catch {
-    hint = "请输入符合 ABI 类型的 JSON（整数使用字符串）";
+    hint = t("请输入符合 ABI 类型的 JSON（整数使用字符串）");
   }
   const shared = {
     id, name: id, value, className: "terminal-input font-mono text-[13px]",
@@ -52,7 +55,7 @@ export default function AbiParamInput({ input, id, index, value, onChange, showE
       </label>
       {input.type === "bool" ? (
         <select {...shared} onChange={(event) => onChange(event.target.value)}>
-          <option value="">请选择…</option><option value="true">true</option><option value="false">false</option>
+          <option value="">{t("请选择…")}</option><option value="true">true</option><option value="false">false</option>
         </select>
       ) : (
         <input {...shared} onChange={(event) => onChange(event.target.value)} autoComplete="off" spellCheck={false} />

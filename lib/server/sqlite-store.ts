@@ -492,9 +492,9 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
         };
       } catch (error) {
         return {
-          name: contract.name,
+          name: contract?.name ?? "",
           success: false,
-          error: error instanceof Error ? error.message : "unknown error",
+          error: error instanceof Error ? error.message : "未知错误",
         };
       }
     });

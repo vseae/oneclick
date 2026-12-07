@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useMemo, useState } from "react";
 import { useSpring, animated } from "react-spring";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -14,6 +15,7 @@ const DEFAULT_UNIT = "Ether";
 const DEFAULT_VALUE = "1";
 
 export default function UnitConverter() {
+  const { t } = useLanguage();
   const [activeUnit, setActiveUnit] = useState(DEFAULT_UNIT);
   const [draft, setDraft] = useState(DEFAULT_VALUE);
   const [showAllUnits, setShowAllUnits] = useState(false);
@@ -25,7 +27,7 @@ export default function UnitConverter() {
   });
 
   const active = ETH_UNITS.find((unit) => unit.name === activeUnit) ?? ETH_UNITS[0];
-  const parsed = draft.trim() === "" ? null : parseAmount(draft, active.decimals);
+  const parsed = draft.trim() === "" ? null : parseAmount(draft, active.decimals, t);
   const wei = parsed?.ok ? parsed.value : null;
   const activeError = parsed && !parsed.ok ? parsed.error : null;
 
@@ -75,14 +77,13 @@ export default function UnitConverter() {
   return (
     <animated.div style={fadeIn} className="terminal-card">
       <ToolHeader
-        title="ETH 单位换算"
-        subtitle="Wei / GWei / Ether 双向换算，编辑任意一栏即可联动"
+        title={t("ETH 单位换算")}
+        subtitle={t("Wei / GWei / Ether 双向换算，编辑任意一栏即可联动")}
       />
 
       <div className="terminal-panel-body space-y-3">
         <p className="text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-          支持粘贴 <code className="font-mono text-[var(--terminal-text)]">0x</code> 十六进制（按当前一栏的单位解析），
-          全部换算走 BigInt，不经过浮点数。
+          {t("支持粘贴")} <code className="font-mono text-[var(--terminal-text)]">0x</code> {t("十六进制（按当前一栏的单位解析）， 全部换算走 BigInt，不经过浮点数。")}
         </p>
 
         <div className="space-y-2">{primaryUnits.map((unit) => fieldFor(unit))}</div>
@@ -95,12 +96,10 @@ export default function UnitConverter() {
         >
           {showAllUnits ? (
             <>
-              <ChevronUp size={13} aria-hidden="true" /> 收起额外单位
-            </>
+              <ChevronUp size={13} aria-hidden="true" /> {t("收起额外单位")}</>
           ) : (
             <>
-              <ChevronDown size={13} aria-hidden="true" /> 展开全部 {ETH_UNITS.length} 个单位
-            </>
+              <ChevronDown size={13} aria-hidden="true" /> {t("展开全部")} {ETH_UNITS.length} {t("个单位")}</>
           )}
         </button>
 
@@ -119,7 +118,7 @@ export default function UnitConverter() {
             onClick={reset}
             className="terminal-btn terminal-btn-secondary shrink-0 px-2.5 py-1.5 text-[10px]"
           >
-            重置
+            {t("重置")}
           </button>
         </div>
       </div>

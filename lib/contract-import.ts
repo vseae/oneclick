@@ -1,4 +1,5 @@
 import type { Abi } from "viem";
+import { sourceText, type Translate } from "@/lib/i18n/translate";
 import type { UpsertContractInput } from "@/lib/local-store";
 import { contractAbiSchema, contractAddressSchema } from "@/lib/contract-validation";
 
@@ -107,7 +108,8 @@ export function parseContractImportPayload(
 
 export async function parseContractImportSources(
   sources: ContractImportSource[],
-  options: Omit<ParseContractImportOptions, "sourceName">
+  options: Omit<ParseContractImportOptions, "sourceName">,
+  t: Translate = sourceText,
 ): Promise<ParseContractImportSourcesResult> {
   const contracts: UpsertContractInput[] = [];
   const errors: string[] = [];
@@ -125,7 +127,7 @@ export async function parseContractImportSources(
         sourceName: source.name,
       }));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "解析失败";
+      const message = error instanceof Error ? t(error.message) : t("解析失败");
       errors.push(`${source.name}: ${message}`);
     }
   }

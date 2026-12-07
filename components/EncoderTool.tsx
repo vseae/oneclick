@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { Translate } from "@/lib/i18n/translate";
 import { useMemo, useState } from "react";
 import { encodeAbiParameters, encodeFunctionData, type Abi, type AbiFunction } from "viem";
 import { abiSelector, abiSignature, normalizeAbi } from "@/lib/abi";
@@ -31,10 +33,10 @@ interface ParsedAbi {
   error: string | null;
 }
 
-function copyToClipboard(text: string) {
+function copyToClipboard(t: Translate, text: string) {
   navigator.clipboard.writeText(text).then(
-    () => toast.success("[COPIED] 已复制到剪贴板"),
-    () => toast.error("[COPY_FAILED] 复制失败")
+    () => toast.success(t("[COPIED] 已复制到剪贴板")),
+    () => toast.error(t("[COPY_FAILED] 复制失败"))
   );
 }
 
@@ -58,6 +60,7 @@ function splitChunks(hex: string): string[] {
 }
 
 export default function EncoderTool() {
+  const { t } = useLanguage();
   const { chainId } = useAccount();
   const { data: contracts, error: contractsError } = useContracts(chainId);
 
@@ -96,16 +99,16 @@ export default function EncoderTool() {
       try {
         abi = JSON.parse(trimmed) as Abi;
       } catch {
-        return { iface: null, error: "ABI JSON 格式无效，请检查是否为合法的 JSON 数组" };
+        return { iface: null, error: t("ABI JSON 格式无效，请检查是否为合法的 JSON 数组") };
       }
     }
 
     try {
       return { iface: normalizeAbi(abi), error: null };
     } catch {
-      return { iface: null, error: "ABI 解析失败，请确认内容是 ABI 数组" };
+      return { iface: null, error: t("ABI 解析失败，请确认内容是 ABI 数组") };
     }
-  }, [abiSource, savedContracts, selectedContractId, manualAbi]);
+  }, [abiSource, savedContracts, selectedContractId, manualAbi, t]);
 
   const iface = parsedAbi.iface;
 
@@ -206,24 +209,24 @@ export default function EncoderTool() {
     setShowParamErrors(true);
     setError(null);
     if (!iface) {
-      fail("[INPUT_REQUIRED]", "请先选择已保存的合约或粘贴 ABI JSON");
+      fail("[INPUT_REQUIRED]", t("请先选择已保存的合约或粘贴 ABI JSON"));
       return;
     }
     if (!method || !selectedFn) {
-      fail("[INPUT_REQUIRED]", "请选择一个函数");
+      fail("[INPUT_REQUIRED]", t("请选择一个函数"));
       return;
     }
 
     try {
       const raw = methodInputs.map((_, index) => params[index] ?? "");
-      const args = parseMethodParams(method, raw);
+      const args = parseMethodParams(method, raw, t);
       const data = encodeFunctionData({ abi: [method], functionName: method.name, args });
       setCallOutput({ data, selector: selectedFn.selector, signature: selectedFn.signature });
       setCtorOutput(null);
-      toast.success("[ENCODE_OK] Calldata 生成成功");
+      toast.success(t("[ENCODE_OK] Calldata 生成成功"));
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      fail("[ENCODE_FAILED]", `编码失败: ${message}`);
+      const message = err instanceof Error ? t(err.message) : String(err);
+      fail("[ENCODE_FAILED]", t("编码失败: {0}", message));
     }
   };
 
@@ -231,38 +234,38 @@ export default function EncoderTool() {
     setShowParamErrors(true);
     setError(null);
     if (!iface) {
-      fail("[INPUT_REQUIRED]", "请先选择已保存的合约或粘贴 ABI JSON");
+      fail("[INPUT_REQUIRED]", t("请先选择已保存的合约或粘贴 ABI JSON"));
       return;
     }
 
     try {
       const values = ctorInputs.map((input, index) =>
-        parseMethodParam(input, ctorParams[index] ?? "")
+        parseMethodParam(input, ctorParams[index] ?? "", t)
       );
       const data = encodeAbiParameters(ctorInputs, values);
       setCtorOutput(data);
       setCallOutput(null);
       toast.success(
         ctorInputs.length === 0
-          ? "[ENCODE_OK] 该构造函数没有参数，输出 0x"
-          : "[ENCODE_OK] 构造参数编码完成"
+          ? t("[ENCODE_OK] 该构造函数没有参数，输出 0x")
+          : t("[ENCODE_OK] 构造参数编码完成")
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      fail("[ENCODE_FAILED]", `编码失败: ${message}`);
+      const message = err instanceof Error ? t(err.message) : String(err);
+      fail("[ENCODE_FAILED]", t("编码失败: {0}", message));
     }
   };
 
   const savedHint =
     abiSource === "saved" && savedContracts.length > 0 && !iface
-      ? "请选择一个已保存的合约以加载 ABI"
+      ? t("请选择一个已保存的合约以加载 ABI")
       : null;
 
   return (
     <div className="terminal-card">
       <ToolHeader
-        title="编码器"
-        subtitle="由 ABI 编码函数调用与构造参数"
+        title={t("编码器")}
+        subtitle={t("由 ABI 编码函数调用与构造参数")}
       />
 
       <div className="terminal-panel-body space-y-3">
@@ -270,7 +273,7 @@ export default function EncoderTool() {
         <div className="border border-[var(--terminal-separator)]">
           <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
             <p className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [MODE]
+              {t("[MODE]")}
             </p>
           </div>
           <div className="p-3 flex gap-1 bg-[var(--terminal-fill)]">
@@ -290,7 +293,7 @@ export default function EncoderTool() {
               onClick={() => changeMode("constructor")}
             >
               <Braces size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-              CONSTRUCTOR
+              {t("CONSTRUCTOR")}
             </button>
           </div>
         </div>
@@ -299,7 +302,7 @@ export default function EncoderTool() {
         <div className="border border-[var(--terminal-separator)]">
           <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
             <p className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [ABI_SOURCE]
+              {t("[ABI_SOURCE]")}
             </p>
           </div>
           <div className="p-3 space-y-3">
@@ -311,7 +314,7 @@ export default function EncoderTool() {
                 onClick={() => changeAbiSource("saved")}
               >
                 <Database size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-                SAVED
+                {t("SAVED")}
               </button>
               <button
                 type="button"
@@ -320,7 +323,7 @@ export default function EncoderTool() {
                 onClick={() => changeAbiSource("manual")}
               >
                 <ClipboardPaste size={13} className="inline-block mr-1.5 -mt-0.5" aria-hidden="true" />
-                MANUAL
+                {t("MANUAL")}
               </button>
             </div>
 
@@ -328,12 +331,12 @@ export default function EncoderTool() {
               <div className="space-y-2">
                 {!chainId ? (
                   <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                    请先连接钱包以加载当前链已保存的合约
+                    {t("请先连接钱包以加载当前链已保存的合约")}
                   </p>
                 ) : null}
                 {chainId && contractsError ? (
                   <p className="text-[12px] text-[var(--terminal-red)]">
-                    获取合约列表失败，请稍后重试
+                    {t("获取合约列表失败，请稍后重试")}
                   </p>
                 ) : null}
                 <select
@@ -344,7 +347,7 @@ export default function EncoderTool() {
                   className="terminal-input cursor-pointer text-[13px]"
                   disabled={!chainId || savedContracts.length === 0}
                 >
-                  <option value="">Select contract...</option>
+                  <option value="">{t("Select contract...")}</option>
                   {savedContracts.map((contract) => (
                     <option key={contract.id} value={contract.id}>
                       {contract.name} ({contract.address.slice(0, 6)}...{contract.address.slice(-4)})
@@ -353,7 +356,7 @@ export default function EncoderTool() {
                 </select>
                 {chainId && savedContracts.length === 0 && !contractsError ? (
                   <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                    当前链暂无可用的已保存合约
+                    {t("当前链暂无可用的已保存合约")}
                   </p>
                 ) : null}
                 {savedHint ? (
@@ -368,7 +371,7 @@ export default function EncoderTool() {
                   value={manualAbi}
                   onChange={(e) => changeManualAbi(e.target.value)}
                   className="terminal-input font-mono text-[12px] resize-none"
-                  placeholder="Paste ABI JSON array..."
+                  placeholder={t("Paste ABI JSON array...")}
                   rows={6}
                   autoComplete="off"
                   spellCheck={false}
@@ -385,16 +388,16 @@ export default function EncoderTool() {
         {mode === "calldata" ? (
           <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 space-y-3">
             <p className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [FUNCTION]
+              {t("[FUNCTION]")}
             </p>
 
             {!iface ? (
               <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                提供 ABI 后即可选择函数并填写参数
+                {t("提供 ABI 后即可选择函数并填写参数")}
               </p>
             ) : functionItems.length === 0 ? (
               <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                该 ABI 中没有可编码的函数
+                {t("该 ABI 中没有可编码的函数")}
               </p>
             ) : (
               <>
@@ -403,7 +406,7 @@ export default function EncoderTool() {
                     htmlFor="encoder-function"
                     className="block text-[12px] font-medium text-[var(--terminal-text-secondary)] mb-1.5"
                   >
-                    函数
+                    {t("函数")}
                   </label>
                   <select
                     id="encoder-function"
@@ -412,7 +415,7 @@ export default function EncoderTool() {
                     onChange={(e) => changeFunction(e.target.value)}
                     className="terminal-input cursor-pointer font-mono text-[12px]"
                   >
-                    <option value="">Select function...</option>
+                    <option value="">{t("Select function...")}</option>
                     {functionItems.map((item) => (
                       <option key={item.signature} value={item.signature}>
                         {item.signature}
@@ -429,7 +432,7 @@ export default function EncoderTool() {
                 {method ? (
                   methodInputs.length === 0 ? (
                     <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                      该函数没有参数
+                      {t("该函数没有参数")}
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -445,19 +448,19 @@ export default function EncoderTool() {
         ) : (
           <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 space-y-3">
             <p className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-              [CONSTRUCTOR_ARGS]
+              {t("[CONSTRUCTOR_ARGS]")}
             </p>
             <p className="text-[11px] leading-relaxed text-[var(--terminal-text-secondary)]">
-              本应用不保存部署字节码，输出为 ABI 编码后的构造参数，需自行拼接在 bytecode 之后。
+              {t("本应用不保存部署字节码，输出为 ABI 编码后的构造参数，需自行拼接在 bytecode 之后。")}
             </p>
 
             {!iface ? (
               <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                提供 ABI 后即可填写构造参数
+                {t("提供 ABI 后即可填写构造参数")}
               </p>
             ) : ctorInputs.length === 0 ? (
               <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                该 ABI 的构造函数没有参数
+                {t("该 ABI 的构造函数没有参数")}
               </p>
             ) : (
               <div className="space-y-3">
@@ -477,12 +480,12 @@ export default function EncoderTool() {
           {mode === "calldata" ? (
             <>
               <Code size={14} aria-hidden="true" />
-              <span>生成 Calldata</span>
+              <span>{t("生成 Calldata")}</span>
             </>
           ) : (
             <>
               <Braces size={14} aria-hidden="true" />
-              <span>生成构造参数</span>
+              <span>{t("生成构造参数")}</span>
             </>
           )}
         </button>
@@ -496,15 +499,15 @@ export default function EncoderTool() {
           <div className="border border-[var(--terminal-separator)]">
             <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-between gap-2">
               <span className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                [CALLDATA]
+                {t("[CALLDATA]")}
               </span>
               <button
                 type="button"
                 className="terminal-btn terminal-btn-secondary px-2 py-1 text-[10px]"
-                onClick={() => copyToClipboard(callOutput.data)}
+                onClick={() => copyToClipboard(t, callOutput.data)}
               >
                 <Copy size={12} aria-hidden="true" />
-                COPY
+                {t("COPY")}
               </button>
             </div>
             <div className="p-3 space-y-2">
@@ -528,15 +531,15 @@ export default function EncoderTool() {
           <div className="border border-[var(--terminal-separator)]">
             <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-between gap-2">
               <span className="text-[10px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-                [ENCODED_ARGS]
+                {t("[ENCODED_ARGS]")}
               </span>
               <button
                 type="button"
                 className="terminal-btn terminal-btn-secondary px-2 py-1 text-[10px]"
-                onClick={() => copyToClipboard(ctorOutput)}
+                onClick={() => copyToClipboard(t, ctorOutput)}
               >
                 <Copy size={12} aria-hidden="true" />
-                复制完整参数
+                {t("复制完整参数")}
               </button>
             </div>
             <div className="p-3">
@@ -551,8 +554,8 @@ export default function EncoderTool() {
                       </span>
                       <button
                         type="button"
-                        data-tooltip="点击复制该分块"
-                        onClick={() => copyToClipboard(chunk)}
+                        data-tooltip={t("点击复制该分块")}
+                        onClick={() => copyToClipboard(t, chunk)}
                         className="min-w-0 cursor-pointer break-all text-left font-mono text-[12px] text-[var(--terminal-text)] transition-colors hover:text-[var(--terminal-blue)]"
                       >
                         {chunk}
@@ -563,7 +566,7 @@ export default function EncoderTool() {
               </div>
               {ctorChunks.length === 0 ? (
                 <p className="mt-2 text-[11px] text-[var(--terminal-text-secondary)]">
-                  构造函数无参数，编码结果为 0x
+                  {t("构造函数无参数，编码结果为 0x")}
                 </p>
               ) : null}
             </div>

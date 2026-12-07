@@ -1,9 +1,10 @@
-import { emptyOk, fail, ok } from "@/app/api/_lib/responses";
+import { apiResponses } from "@/app/api/_lib/responses";
 import { getSqliteStore } from "@/lib/server/sqlite-store";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const { ok, fail } = apiResponses(request);
   try {
     return ok(getSqliteStore().exportLocalData());
   } catch (error) {
@@ -12,6 +13,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const { ok, fail } = apiResponses(request);
   try {
     return ok(getSqliteStore().importLocalData(await request.json()));
   } catch (error) {
@@ -19,7 +21,8 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const { emptyOk, fail } = apiResponses(request);
   try {
     getSqliteStore().clearAllLocalData();
     return emptyOk();

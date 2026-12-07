@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { memo, useId, useState, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { encodeFunctionData, formatUnits, isAddress, type AbiFunction, type Address, type Hex } from "viem";
@@ -137,6 +138,7 @@ function MethodItem({
   formState?: MethodFormState;
   onFormStateChange: (update: MethodFormState) => void;
 }) {
+  const { t } = useLanguage();
   const { expanded = false, valueInput = "" } = formState ?? {};
   const params = formState?.params ?? new Array<string>(method.inputs.length).fill("");
   const [gasEstimate, setGasEstimate] = useState<GasEstimate | null>(null);
@@ -159,11 +161,11 @@ function MethodItem({
   const valueText = valueInput.trim();
   const validNumber = /^(?:\d+(?:\.\d*)?|\.\d+|0x[0-9a-f]+)$/i.test(valueText);
   const unknownZero = /^(?:0+(?:\.0*)?|\.0+|0x0+)$/i.test(valueText);
-  const valueParse = payable && valueText && currency && validNumber ? parseAmount(valueText, currency.decimals) : null;
-  const valueError = !payable || !valueText ? null : !validNumber ? "请输入有效的原生币金额" :
-    !currency && !unknownZero ? "此网络缺少原生币信息，不能发送非零金额" :
+  const valueParse = payable && valueText && currency && validNumber ? parseAmount(valueText, currency.decimals, t) : null;
+  const valueError = !payable || !valueText ? null : !validNumber ? t("请输入有效的原生币金额") :
+    !currency && !unknownZero ? t("此网络缺少原生币信息，不能发送非零金额") :
     valueParse && !valueParse.ok ? valueParse.error :
-    valueParse?.ok && valueParse.value >= BigInt(2) ** BigInt(256) ? "金额超出交易支持的范围" : null;
+    valueParse?.ok && valueParse.value >= BigInt(2) ** BigInt(256) ? t("金额超出交易支持的范围") : null;
 
   const buildOptions = (): ExecuteOptions =>
     valueParse?.ok && valueParse.value > BigInt(0) ? { valueWei: valueParse.value.toString() } : {};
@@ -184,8 +186,8 @@ function MethodItem({
   };
   const validate = () => {
     setShowParamErrors(true);
-    try { return parseMethodParams(method, params); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "参数无效"); return null; }
+    try { return parseMethodParams(method, params, t); }
+    catch (error) { toast.error(error instanceof Error ? t(error.message) : t("参数无效")); return null; }
   };
 
   const busy = loading || simulating;
@@ -199,10 +201,10 @@ function MethodItem({
     try {
       await navigator.clipboard.writeText(convertedResult ?? result);
       toast.success(
-        convertedResult !== null ? "[COPIED] 已复制转换值" : "[COPIED] 已复制原始值"
+        convertedResult !== null ? t("[COPIED] 已复制转换值") : t("[COPIED] 已复制原始值")
       );
     } catch {
-      toast.error("[COPY_FAILED] 复制失败");
+      toast.error(t("[COPY_FAILED] 复制失败"));
     }
   };
 
@@ -216,7 +218,7 @@ function MethodItem({
       const estimate = await onEstimateGas(params, buildOptions());
       if (revision.current === currentRevision) setGasEstimate(estimate);
     } catch (error) {
-      if (revision.current === currentRevision) setGasError(error instanceof Error ? error.message : "Gas 估算失败");
+      if (revision.current === currentRevision) setGasError(error instanceof Error ? t(error.message) : t("Gas 估算失败"));
     } finally {
       setEstimating(false);
     }
@@ -235,7 +237,7 @@ function MethodItem({
       if (revision.current === currentRevision) {
         setSimulation({
           ok: false,
-          message: error instanceof Error ? error.message : "预演失败",
+          message: error instanceof Error ? t(error.message) : t("预演失败"),
         });
       }
     } finally {
@@ -262,13 +264,13 @@ function MethodItem({
       if (!sim.ok) {
         setPreflightError(sim.message);
         setFailedWrite({ ...snapshot, error: sim.message });
-        toast.error("预演失败，交易未发送");
+        toast.error(t("预演失败，交易未发送"));
         return;
       }
       setSimulation(sim);
       setPendingWrite(snapshot);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "无法准备交易");
+      toast.error(error instanceof Error ? t(error.message) : t("无法准备交易"));
     } finally {
       setSimulating(false);
     }
@@ -288,7 +290,7 @@ function MethodItem({
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-[var(--terminal-hover)] aria-expanded:bg-[var(--terminal-fill)] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] sm:px-4"
         onClick={() => onFormStateChange({ expanded: !expanded })}
         aria-expanded={expanded}
-        data-tooltip={`${expanded ? "收起" : "展开"} ${abiSignature(method)}`}
+        data-tooltip={`${expanded ? t("收起") : t("展开")} ${abiSignature(method)}`}
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-left">
           <span className="max-w-full break-all font-mono text-[13px] font-medium">{method.name}</span>
@@ -297,12 +299,11 @@ function MethodItem({
           </code>
           {method.inputs.length > 0 && (
             <span className="text-[11px] text-[var(--terminal-text-secondary)]">
-              {method.inputs.length} 个参数
-            </span>
+              {method.inputs.length} {t("个参数")}</span>
           )}
           {payable && (
             <span className="rounded bg-[var(--terminal-orange)]/10 px-1.5 py-0.5 text-[11px] font-medium text-[var(--terminal-orange)]">
-              可附带金额
+              {t("可附带金额")}
             </span>
           )}
           {facet && (
@@ -327,8 +328,7 @@ function MethodItem({
           {payable && (
             <div>
               <label htmlFor={`${abiSelector(method)}-value`} className="block text-[12px] font-medium text-[var(--terminal-text-secondary)] mb-1">
-                Value
-                <span className="ml-1 opacity-60">({currency ? currency.name ? `${currency.name} / ${currency.symbol}` : currency.symbol : "币种未知"})</span>
+                {t("Value")}<span className="ml-1 opacity-60">({currency ? currency.name ? `${currency.name} / ${currency.symbol}` : currency.symbol : t("币种未知")})</span>
               </label>
               <div className="terminal-prompt-wrap">
                 <input
@@ -350,9 +350,8 @@ function MethodItem({
                 </p>
               ) : (
                 <p className="mt-1 text-[10px] text-[var(--terminal-text-secondary)]">
-                  payable 方法随交易附带的原生币，留空即为 0
-                  {valueParse?.ok && valueParse.value > BigInt(0)
-                    ? ` · ${valueParse.value.toString()} 最小单位`
+                  {t("payable 方法随交易附带的原生币，留空即为 0")}{valueParse?.ok && valueParse.value > BigInt(0)
+                    ? t(" · {0} 最小单位", valueParse.value.toString())
                     : ""}
                 </p>
               )}
@@ -368,11 +367,11 @@ function MethodItem({
               >
                 {estimating ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-[var(--terminal-text-secondary)] border-t-transparent rounded-full animate-spin" role="status" aria-label="估算中…" />
-                    Estimating...
+                    <span className="w-4 h-4 border-2 border-[var(--terminal-text-secondary)] border-t-transparent rounded-full animate-spin" role="status" aria-label={t("估算中…")} />
+                    {t("Estimating...")}
                   </span>
                 ) : (
-                  <><Fuel size={14} aria-hidden="true" /> Estimate</>
+                  <><Fuel size={14} aria-hidden="true" /> {t("Estimate")}</>
                 )}
               </button>
               <button
@@ -382,11 +381,11 @@ function MethodItem({
               >
                 {simulating ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-[var(--terminal-text-secondary)] border-t-transparent rounded-full animate-spin" role="status" aria-label="预演中…" />
-                    预演中
+                    <span className="w-4 h-4 border-2 border-[var(--terminal-text-secondary)] border-t-transparent rounded-full animate-spin" role="status" aria-label={t("预演中…")} />
+                    {t("预演中")}
                   </span>
                 ) : (
-                  <><FlaskConical size={14} aria-hidden="true" /> 预演</>
+                  <><FlaskConical size={14} aria-hidden="true" /> {t("预演")}</>
                 )}
               </button>
               <button
@@ -396,11 +395,11 @@ function MethodItem({
               >
                 {loading ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" role="status" aria-label="执行中…" />
-                    Executing...
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" role="status" aria-label={t("执行中…")} />
+                    {t("Executing...")}
                   </span>
                 ) : (
-                  <><Send size={14} aria-hidden="true" /> Send Tx</>
+                  <><Send size={14} aria-hidden="true" /> {t("Send Tx")}</>
                 )}
               </button>
             </div>
@@ -412,11 +411,11 @@ function MethodItem({
             >
               {loading ? (
                 <span className="flex items-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" role="status" aria-label="执行中…" />
-                  Executing...
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" role="status" aria-label={t("执行中…")} />
+                  {t("Executing...")}
                 </span>
               ) : (
-                <><BookOpen size={14} aria-hidden="true" /> Query</>
+                <><BookOpen size={14} aria-hidden="true" /> {t("Query")}</>
               )}
             </button>
           )}
@@ -424,7 +423,7 @@ function MethodItem({
           {preflightError && (
             <div className="border border-[var(--terminal-red)]/30 bg-[var(--terminal-red)]/5 p-2.5" role="alert">
               <p className="text-[11px] font-medium text-[var(--terminal-red)]">
-                预演失败 · 交易未发送
+                {t("预演失败 · 交易未发送")}
               </p>
               <p className="mt-1 break-all font-mono text-[11px] text-[var(--terminal-red)]/80">
                 {preflightError}
@@ -435,7 +434,7 @@ function MethodItem({
                 disabled={!canInteract || !failedWrite || Boolean(valueError)}
                 className="terminal-btn terminal-btn-secondary mt-2 w-full text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                忽略预演，仍然发送
+                {t("忽略预演，仍然发送")}
               </button>
             </div>
           )}
@@ -444,7 +443,7 @@ function MethodItem({
             <div className="p-3 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" aria-live="polite">
               <div className="flex items-center gap-2 mb-2">
                 <Fuel size={12} className="text-[var(--terminal-orange)]" aria-hidden="true" />
-                <span className="text-[12px] font-medium text-[var(--terminal-text-secondary)]">Gas Estimate</span>
+                <span className="text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("Gas Estimate")}</span>
               </div>
               <div className="grid grid-cols-3 gap-3 text-[13px]">
                 <div>
@@ -452,11 +451,11 @@ function MethodItem({
                   <p className="font-mono text-[var(--terminal-text)]">{gasEstimate.gas}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[var(--terminal-text-secondary)] mb-0.5">Gas Price</p>
+                  <p className="text-[11px] text-[var(--terminal-text-secondary)] mb-0.5">{t("Gas Price")}</p>
                   <p className="font-mono text-[var(--terminal-text)]">{gasEstimate.gasPrice}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[var(--terminal-text-secondary)] mb-0.5">Total Cost</p>
+                  <p className="text-[11px] text-[var(--terminal-text-secondary)] mb-0.5">{t("Total Cost")}</p>
                   <p className="font-mono text-[var(--terminal-text)]">{gasEstimate.totalCost}</p>
                 </div>
               </div>
@@ -466,7 +465,7 @@ function MethodItem({
             <div className="p-3 bg-[var(--terminal-red)]/5 border border-[var(--terminal-red)]/20" aria-live="polite">
               <div className="flex items-center gap-2 mb-1">
                 <Fuel size={12} className="text-[var(--terminal-red)]" aria-hidden="true" />
-                <span className="text-[12px] font-medium text-[var(--terminal-red)]">Estimate Failed</span>
+                <span className="text-[12px] font-medium text-[var(--terminal-red)]">{t("Estimate Failed")}</span>
               </div>
               <p className="text-[12px] text-[var(--terminal-red)]/80 font-mono break-all">{gasError}</p>
             </div>
@@ -492,7 +491,7 @@ function MethodItem({
                     simulation.ok ? "text-[var(--terminal-green)]" : "text-[var(--terminal-red)]"
                   }`}
                 >
-                  {simulation.ok ? "预演通过" : "预演失败"}
+                  {simulation.ok ? t("预演通过") : t("预演失败")}
                 </span>
               </div>
               <p className="break-all font-mono text-[11px] text-[var(--terminal-text-secondary)]">
@@ -504,14 +503,15 @@ function MethodItem({
           {result && (
             <div className="p-3 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" aria-live="polite">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-[var(--terminal-text-secondary)]">Result</span>
+                <span className="shrink-0 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("Result")}</span>
                 <div className="flex items-center gap-1.5">
                   <ValueDecimalsControl />
                   <button
+                    type="button"
                     onClick={() => void copyResult()}
                     className="p-1 border border-transparent hover:bg-[var(--terminal-hover)] hover:border-[var(--terminal-separator)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
-                    aria-label={convertedResult !== null ? "复制转换后的值" : "复制原始值"}
-                    data-tooltip={convertedResult !== null ? "复制转换后的值" : "复制原始值"}
+                    aria-label={convertedResult !== null ? t("复制转换后的值") : t("复制原始值")}
+                    data-tooltip={convertedResult !== null ? t("复制转换后的值") : t("复制原始值")}
                   >
                     <Copy size={12} className="text-[var(--terminal-text-secondary)]" aria-hidden="true" />
                   </button>
@@ -522,7 +522,7 @@ function MethodItem({
           )}
           {transaction && (
             <div className="p-3 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" aria-live="polite">
-              <p className="mb-1 text-[12px] font-medium text-[var(--terminal-text-secondary)]">Transaction Hash</p>
+              <p className="mb-1 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("Transaction Hash")}</p>
               <TransactionHash hash={transaction.hash} chainId={transaction.chainId} />
             </div>
           )}
@@ -531,22 +531,22 @@ function MethodItem({
       {canInteract && pendingWrite && (
         <Dialog open onOpenChange={(open) => { if (!open) setPendingWrite(null); }}>
           <DialogContent className="max-h-[85vh] overflow-y-auto" showCloseButton={false}>
-            <DialogTitle>确认写入交易</DialogTitle>
-            <DialogDescription>请核对交易内容，确认后将在钱包中请求签名。</DialogDescription>
+            <DialogTitle>{t("确认写入交易")}</DialogTitle>
+            <DialogDescription>{t("请核对交易内容，确认后将在钱包中请求签名。")}</DialogDescription>
             <dl className="space-y-2 text-[12px]">
               {[
-                ["网络", `${getNativeChain(contract.chainId)?.name ?? "未知网络"} (Chain ID: ${contract.chainId})`],
-                ["账户", pendingWrite.options.expectedAccount ?? ""],
-                ["合约地址", contract.address],
-                ["方法", abiSignature(method)],
-                ["附带金额", formatNativeAmount(BigInt(pendingWrite.options.valueWei ?? "0"), contract.chainId)],
+                [t("网络"), `${getNativeChain(contract.chainId)?.name ?? t("未知网络")} (Chain ID: ${contract.chainId})`],
+                [t("账户"), pendingWrite.options.expectedAccount ?? ""],
+                [t("合约地址"), contract.address],
+                [t("方法"), abiSignature(method)],
+                [t("附带金额"), formatNativeAmount(BigInt(pendingWrite.options.valueWei ?? "0"), contract.chainId, t)],
               ].map(([label, value]) => <div key={label}><dt className="text-[var(--terminal-text-secondary)]">{label}</dt><dd className="break-all font-mono">{value}</dd></div>)}
-              <div><dt className="text-[var(--terminal-text-secondary)]">参数</dt><dd className="break-all font-mono whitespace-pre-wrap">{method.inputs.length ? method.inputs.map((input, index) => `${input.name || `param${index}`} (${parameterType(input)}): ${JSON.stringify(pendingWrite.parsed[index], (_, value) => typeof value === "bigint" ? value.toString() : value)}`).join("\n") : "无"}</dd></div>
+              <div><dt className="text-[var(--terminal-text-secondary)]">{t("参数")}</dt><dd className="break-all font-mono whitespace-pre-wrap">{method.inputs.length ? method.inputs.map((input, index) => `${input.name || `param${index}`} (${parameterType(input)}): ${JSON.stringify(pendingWrite.parsed[index], (_, value) => typeof value === "bigint" ? value.toString() : value)}`).join("\n") : t("无")}</dd></div>
             </dl>
-            {pendingWrite.error && <p className="break-all text-[12px] text-[var(--terminal-red)]" role="alert">预演失败：{pendingWrite.error}</p>}
+            {pendingWrite.error && <p className="break-all text-[12px] text-[var(--terminal-red)]" role="alert">{t("预演失败：")}{pendingWrite.error}</p>}
             <div className="flex gap-2">
-              <button type="button" className="terminal-btn terminal-btn-secondary flex-1" onClick={() => setPendingWrite(null)}>取消</button>
-              <button type="button" className="terminal-btn flex-1 bg-[var(--terminal-orange)] text-white" onClick={() => { const snapshot = pendingWrite; setPendingWrite(null); onExecute(snapshot.params, snapshot.options); }}>确认并打开钱包</button>
+              <button type="button" className="terminal-btn terminal-btn-secondary flex-1" onClick={() => setPendingWrite(null)}>{t("取消")}</button>
+              <button type="button" className="terminal-btn flex-1 bg-[var(--terminal-orange)] text-white" onClick={() => { const snapshot = pendingWrite; setPendingWrite(null); onExecute(snapshot.params, snapshot.options); }}>{t("确认并打开钱包")}</button>
             </div>
           </DialogContent>
         </Dialog>
@@ -563,6 +563,7 @@ export default memo(function ContractInteractView({
   onClose,
   onHistoryUpdate,
 }: ContractInteractViewProps) {
+  const { locale, t } = useLanguage();
   const { chainId, address, isConnected } = useAccount();
   const { publicClient: provider, walletClient } = useWalletClients();
   const canInteract = isConnected && chainId === contract.chainId && provider !== null;
@@ -591,10 +592,10 @@ export default memo(function ContractInteractView({
     } catch (error) {
       return {
         iface: null,
-        error: error instanceof Error ? error.message : "ABI 无法解析",
+        error: error instanceof Error ? t(error.message) : t("ABI 无法解析"),
       };
     }
-  }, [contract.abi]);
+  }, [contract.abi, t]);
   const iface = ifaceState.iface;
   const methods = useMemo(
     () => (iface ? (iface.filter(f => f.type === "function") as AbiFunction[]) : []),
@@ -639,19 +640,19 @@ export default memo(function ContractInteractView({
   };
 
   const getProvider = () => {
-    if (!isConnected || !provider) throw new Error("请先连接钱包");
-    if (chainId !== contract.chainId) throw new Error(`钱包网络与合约网络不一致，请切换到 Chain ID ${contract.chainId}`);
+    if (!isConnected || !provider) throw new Error(t("请先连接钱包"));
+    if (chainId !== contract.chainId) throw new Error(t("钱包网络与合约网络不一致，请切换到 Chain ID {0}", contract.chainId));
     return provider;
   };
 
   const checkWriteWallet = async (expectedAccount?: string) => {
     const wallet = getProvider();
     const actualChain = await wallet.getChainId();
-    if (!walletClient) throw new Error("请先连接钱包");
+    if (!walletClient) throw new Error(t("请先连接钱包"));
     const accounts = await walletClient.getAddresses();
     const account = accounts.find((entry) => entry.toLowerCase() === address?.toLowerCase());
-    if (actualChain !== contract.chainId || chainId !== contract.chainId) throw new Error(`钱包网络与合约网络不一致，请切换到 Chain ID ${contract.chainId}`);
-    if (!account || !address || account.toLowerCase() !== address.toLowerCase() || (expectedAccount && account.toLowerCase() !== expectedAccount.toLowerCase())) throw new Error("钱包账户已变化，请重新核对交易");
+    if (actualChain !== contract.chainId || chainId !== contract.chainId) throw new Error(t("钱包网络与合约网络不一致，请切换到 Chain ID {0}", contract.chainId));
+    if (!account || !address || account.toLowerCase() !== address.toLowerCase() || (expectedAccount && account.toLowerCase() !== expectedAccount.toLowerCase())) throw new Error(t("钱包账户已变化，请重新核对交易"));
     return account;
   };
 
@@ -711,7 +712,7 @@ export default memo(function ContractInteractView({
     setLoading(prev => ({ ...prev, [key]: true }));
     try {
       const provider = getProvider();
-      const parsedParams = parseMethodParams(method, params);
+      const parsedParams = parseMethodParams(method, params, t);
       const result = await provider.readContract({ address: contract.address as Address, abi: functionAbi(method, iface ?? []), functionName: method.name, args: parsedParams, account: address });
       const formattedResult = formatResult(result);
 
@@ -721,7 +722,7 @@ export default memo(function ContractInteractView({
       });
 
       setResults(prev => ({ ...prev, [key]: formattedResult }));
-      toast.success("查询成功");
+      toast.success(t("查询成功"));
     } catch (error) {
       const message = getReadableContractError(error);
 
@@ -734,7 +735,7 @@ export default memo(function ContractInteractView({
         console.error("保存读取历史失败:", historyError);
       }
 
-      setResults(prev => ({ ...prev, [key]: `错误: ${message}` }));
+      setResults(prev => ({ ...prev, [key]: t("错误: {0}", message) }));
       toast.error(message);
     } finally {
       setLoading(prev => ({ ...prev, [key]: false }));
@@ -748,13 +749,13 @@ export default memo(function ContractInteractView({
   ): Promise<GasEstimate> => {
     await checkWriteWallet();
     const provider = getProvider();
-    const parsedParams = parseMethodParams(method, params);
+    const parsedParams = parseMethodParams(method, params, t);
     const estimatedGas = await provider.estimateGas({ to: contract.address as Address, data: encodeFunctionData({ abi: [method], functionName: method.name, args: parsedParams }), account: address, ...buildOverrides(options) });
     const gasPrice = await provider.getGasPrice();
     return {
-      gas: estimatedGas.toLocaleString(),
-      gasPrice: gasPrice === null ? "未知" : `${formatUnits(gasPrice, 9)} GWei`,
-      totalCost: gasPrice === null ? "未知" : formatNativeAmount(estimatedGas * gasPrice, contract.chainId),
+      gas: estimatedGas.toLocaleString(locale),
+      gasPrice: gasPrice === null ? t("未知") : `${formatUnits(gasPrice, 9)} GWei`,
+      totalCost: gasPrice === null ? t("未知") : formatNativeAmount(estimatedGas * gasPrice, contract.chainId, t),
     };
   };
 
@@ -767,10 +768,10 @@ export default memo(function ContractInteractView({
     try {
       await checkWriteWallet();
       const provider = getProvider();
-      const parsedParams = parseMethodParams(method, params);
+      const parsedParams = parseMethodParams(method, params, t);
       const { result } = await provider.simulateContract({ address: contract.address as Address, abi: functionAbi(method, iface ?? []), functionName: method.name, args: parsedParams, account: address, ...buildOverrides(options) });
       if (result === null || result === undefined) {
-        return { ok: true, message: "调用成功（无返回值）" };
+        return { ok: true, message: t("调用成功（无返回值）") };
       }
       return { ok: true, message: formatResult(result) };
     } catch (error) {
@@ -796,15 +797,15 @@ export default memo(function ContractInteractView({
     let transactionChainId = chainId ?? contract.chainId;
     try {
       const provider = getProvider();
-      if (!options.expectedAccount) throw new Error("请先确认交易");
+      if (!options.expectedAccount) throw new Error(t("请先确认交易"));
       await checkWriteWallet(options.expectedAccount);
-      if (!walletClient) throw new Error("请先连接钱包");
+      if (!walletClient) throw new Error(t("请先连接钱包"));
       await checkWriteWallet(options.expectedAccount);
-      const parsedParams = parseMethodParams(method, params);
+      const parsedParams = parseMethodParams(method, params, t);
       txHash = await walletClient.writeContract({ address: contract.address as Address, abi: functionAbi(method, iface ?? []), functionName: method.name, args: parsedParams, account: options.expectedAccount as Address, chain: walletClient.chain, ...buildOverrides(options) });
       transactionChainId = contract.chainId;
       setTransactions(prev => ({ ...prev, [key]: { hash: txHash!, chainId: transactionChainId } }));
-      setResults(prev => ({ ...prev, [key]: "交易已发送，等待确认…" }));
+      setResults(prev => ({ ...prev, [key]: t("交易已发送，等待确认…") }));
 
       historyId = await saveHistory({
         ...getHistoryBase(method, parsedParams),
@@ -814,12 +815,12 @@ export default memo(function ContractInteractView({
         result: "⏳ Transaction sent, waiting for confirmation...",
       });
 
-      toast.success("交易已发送");
+      toast.success(t("交易已发送"));
       let cancelled = false;
       const receipt = await provider.waitForTransactionReceipt({ hash: txHash as `0x${string}`, onReplaced: ({ reason }) => { cancelled = reason === "cancelled"; } });
-      if (cancelled) throw new Error("交易已取消");
-      if (receipt.status !== "success") throw new Error("交易执行失败");
-      const confirmedResult = "交易已确认";
+      if (cancelled) throw new Error(t("交易已取消"));
+      if (receipt.status !== "success") throw new Error(t("交易执行失败"));
+      const confirmedResult = t("交易已确认");
       setTransactions(prev => ({ ...prev, [key]: { hash: receipt.transactionHash, chainId: transactionChainId } }));
 
       if (historyId) {
@@ -830,7 +831,7 @@ export default memo(function ContractInteractView({
       }
 
       setResults(prev => ({ ...prev, [key]: confirmedResult }));
-      toast.success("交易已确认");
+      toast.success(t("交易已确认"));
     } catch (error) {
       const message = getReadableContractError(error);
 
@@ -853,7 +854,7 @@ export default memo(function ContractInteractView({
         console.error("保存写入历史失败:", historyError);
       }
 
-      setResults(prev => ({ ...prev, [key]: `错误: ${message}` }));
+      setResults(prev => ({ ...prev, [key]: t("错误: {0}", message) }));
       toast.error(message);
     } finally {
       setLoading(prev => ({ ...prev, [key]: false }));
@@ -872,7 +873,7 @@ export default memo(function ContractInteractView({
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="min-w-0 truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl" title={contract.name}>{contract.name}</h2>
-              {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">钻石代理</span>}
+              {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">{t("钻石代理")}</span>}
             </div>
             <div className="flex items-center gap-1">
               <p className="truncate font-mono text-[12px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
@@ -883,18 +884,18 @@ export default memo(function ContractInteractView({
             <a
               href="#system-logs"
               className="terminal-btn terminal-btn-secondary h-8 px-2 text-[11px]"
-              aria-label="查看系统日志"
-              data-tooltip="查看系统日志"
+              aria-label={t("查看系统日志")}
+              data-tooltip={t("查看系统日志")}
             >
               <ScrollText size={13} aria-hidden="true" />
-              <span className="hidden sm:inline">日志</span>
+              <span className="hidden sm:inline">{t("日志")}</span>
             </a>
             {onClose && (
               <button
                 onClick={onClose}
                 type="button"
                 className="side-icon shrink-0"
-                aria-label={`关闭 ${contract.name}`}
+                aria-label={t("关闭 {0}", contract.name)}
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -908,10 +909,10 @@ export default memo(function ContractInteractView({
           <div className="border border-[var(--terminal-red)]/30 bg-[var(--terminal-red)]/5 p-4" role="alert">
             <div className="mb-2 flex items-center gap-2 text-[var(--terminal-red)]">
               <AlertTriangle size={16} aria-hidden="true" />
-              <h3 className="text-[13px] font-medium">ABI 无法解析</h3>
+              <h3 className="text-[13px] font-medium">{t("ABI 无法解析")}</h3>
             </div>
             <p className="text-[12px] leading-relaxed text-[var(--terminal-text-secondary)]">
-              该合约保存的 ABI 不是合法数组，交互面板无法加载。请在左侧合约列表中编辑该合约并粘贴合法的 ABI，或删除后重新导入。
+              {t("该合约保存的 ABI 不是合法数组，交互面板无法加载。请在左侧合约列表中编辑该合约并粘贴合法的 ABI，或删除后重新导入。")}
             </p>
             {ifaceState.error && (
               <p className="mt-2 break-all font-mono text-[11px] text-[var(--terminal-red)]/80">{ifaceState.error}</p>
@@ -923,7 +924,7 @@ export default memo(function ContractInteractView({
               <div
                 className="terminal-segment shrink-0"
                 role="tablist"
-                aria-label="函数类型"
+                aria-label={t("函数类型")}
                 onKeyDown={(event) => {
                   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                   event.preventDefault();
@@ -943,7 +944,8 @@ export default memo(function ContractInteractView({
                   className="terminal-segment-item whitespace-nowrap"
                   onClick={() => updatePanelState({ activeTab: "read" })}
                 >
-                  读取 <span className="ml-0.5 tabular-nums">{readMethods.length}</span>
+                  {t("读取")} <span className="ml-0.5 tabular-nums">{readMethods.length}
+                </span>
                 </button>
                 <button
                   id={`${methodsId}-write`}
@@ -956,7 +958,8 @@ export default memo(function ContractInteractView({
                   className="terminal-segment-item whitespace-nowrap"
                   onClick={() => updatePanelState({ activeTab: "write" })}
                 >
-                  写入 <span className="ml-0.5 tabular-nums">{writeMethods.length}</span>
+                  {t("写入")} <span className="ml-0.5 tabular-nums">{writeMethods.length}
+                </span>
                 </button>
               </div>
 
@@ -967,8 +970,8 @@ export default memo(function ContractInteractView({
                   value={methodSearch}
                   onChange={(event) => updatePanelState({ methodSearch: event.target.value })}
                   className="terminal-input terminal-input-search h-9 !py-0"
-                  placeholder="搜索函数名或签名"
-                  aria-label="搜索合约函数"
+                  placeholder={t("搜索函数名或签名")}
+                  aria-label={t("搜索合约函数")}
                   autoComplete="off"
                   spellCheck={false}
                 />
@@ -976,8 +979,8 @@ export default memo(function ContractInteractView({
             </div>
             {(showWalletHint || showPayableHint) && (
               <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-[var(--terminal-text-secondary)]">
-                {showWalletHint && <p>连接钱包后可执行链上查询和交易。</p>}
-                {showPayableHint && <p>{payableWriteCount} 个函数可附带原生币金额</p>}
+                {showWalletHint && <p>{t("连接钱包后可执行链上查询和交易。")}</p>}
+                {showPayableHint && <p>{payableWriteCount} {t("个函数可附带原生币金额")}</p>}
               </div>
             )}
 
@@ -989,7 +992,7 @@ export default memo(function ContractInteractView({
             >
               {currentMethods.length === 0 ? (
                 <p className="text-center py-12 text-[14px] text-[var(--terminal-text-secondary)]">
-                  {methodSearch.trim() ? "没有匹配的函数" : `暂无${activeTab === "read" ? "读取" : "写入"}函数`}
+                  {methodSearch.trim() ? t("没有匹配的函数") : t("暂无{0}函数", activeTab === "read" ? t("读取") : t("写入"))}
                 </p>
               ) : (
                 currentMethods.map(method => {

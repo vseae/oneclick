@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { Abi, Hex } from "viem";
 import { normalizeAbi } from "@/lib/abi";
@@ -70,6 +71,7 @@ function getEventColor(name: string) {
 }
 
 function LogItem({ log }: { log: ParsedLog }) {
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const eventColor = getEventColor(log.name);
 
@@ -86,7 +88,7 @@ function LogItem({ log }: { log: ParsedLog }) {
         className="w-full px-4 py-3 flex items-center justify-between hover:bg-[var(--terminal-hover)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)] focus-visible:outline-offset-[-2px]"
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        data-tooltip={`${expanded ? "收起" : "展开"} ${log.name} 事件`}
+        data-tooltip={t("{0} {1} 事件", expanded ? t("收起") : t("展开"), log.name)}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <span className="text-[12px] font-mono text-[var(--terminal-text-secondary)] shrink-0 tabular-nums">
@@ -115,18 +117,18 @@ function LogItem({ log }: { log: ParsedLog }) {
       <animated.div style={contentSpring} className="overflow-hidden">
         <div className="px-4 pb-4 space-y-3">
           <div className="text-[12px] text-[var(--terminal-text-secondary)] space-y-1">
-            <p className="font-mono break-all">Signature: {log.signature}</p>
-            <p className="font-mono break-all">Address: {log.address}</p>
-            <p className="font-mono break-all">Tx: {log.transactionHash}</p>
+            <p className="font-mono break-all">{t("Signature:")} {log.signature}</p>
+            <p className="font-mono break-all">{t("Address:")} {log.address}</p>
+            <p className="font-mono break-all">{t("Tx:")} {log.transactionHash}</p>
           </div>
 
           <div className="border border-[var(--terminal-separator)] overflow-hidden">
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="bg-[var(--terminal-fill)]">
-                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">参数名</th>
-                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">类型</th>
-                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">值</th>
+                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("参数名")}</th>
+                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("类型")}</th>
+                  <th className="text-left px-3 py-2 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("值")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--terminal-separator)]">
@@ -149,8 +151,8 @@ function LogItem({ log }: { log: ParsedLog }) {
                       )}
                       <button
                         type="button"
-                        onClick={() => copyToClipboard(param.value)}
-                        data-tooltip="复制参数值"
+                        onClick={() => copyToClipboard(t, param.value)}
+                        data-tooltip={t("复制参数值")}
                         className="text-left break-all hover:text-[var(--terminal-blue)] transition-colors cursor-pointer"
                       >
                         {param.value}
@@ -161,7 +163,7 @@ function LogItem({ log }: { log: ParsedLog }) {
                 {log.params.length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-3 py-4 text-center text-[var(--terminal-text-secondary)]">
-                      该事件无参数
+                      {t("该事件无参数")}
                     </td>
                   </tr>
                 )}
@@ -175,6 +177,7 @@ function LogItem({ log }: { log: ParsedLog }) {
 }
 
 export default function ReceiptLogDecoder() {
+  const { t } = useLanguage();
   const { chainId } = useAccount();
   const { publicClient: provider } = useWalletClients();
   const [mode, setMode] = useState<"saved" | "manual">("saved");
@@ -209,9 +212,9 @@ export default function ReceiptLogDecoder() {
           setContracts(data);
         }
       })
-      .catch(() => toast.error("[LOAD_FAILED] 加载合约列表失败"))
+      .catch(() => toast.error(t("[LOAD_FAILED] 加载合约列表失败")))
       .finally(() => setContractsLoading(false));
-  }, [mode, chainId]);
+  }, [mode, chainId, t]);
 
   const currentAbi = useMemo(() => {
     if (mode === "saved") {
@@ -230,17 +233,17 @@ export default function ReceiptLogDecoder() {
   const handleDecode = useCallback(async () => {
     const trimmedHash = txHash.trim();
     if (!trimmedHash || !/^0x([A-Fa-f0-9]{64})$/.test(trimmedHash)) {
-      toast.error("[INVALID_INPUT] 请输入有效的交易哈希（66 位 0x 开头）");
+      toast.error(t("[INVALID_INPUT] 请输入有效的交易哈希（66 位 0x 开头）"));
       return;
     }
 
     if (!currentAbi) {
-      toast.error("[INPUT_REQUIRED] 请提供有效的 ABI JSON");
+      toast.error(t("[INPUT_REQUIRED] 请提供有效的 ABI JSON"));
       return;
     }
 
     if (!provider) {
-      toast.error("[WALLET_MISSING] 请先连接钱包");
+      toast.error(t("[WALLET_MISSING] 请先连接钱包"));
       return;
     }
 
@@ -248,7 +251,7 @@ export default function ReceiptLogDecoder() {
     try {
       iface = normalizeAbi(currentAbi);
     } catch {
-      toast.error("[INVALID_INPUT] ABI 格式无效，请检查 JSON 格式");
+      toast.error(t("[INVALID_INPUT] ABI 格式无效，请检查 JSON 格式"));
       return;
     }
 
@@ -262,7 +265,7 @@ export default function ReceiptLogDecoder() {
       ]);
 
       if (!tx || !receipt) {
-        toast.error("[NOT_FOUND] 交易或回执未找到，请确认当前钱包网络");
+        toast.error(t("[NOT_FOUND] 交易或回执未找到，请确认当前钱包网络"));
         return;
       }
 
@@ -289,21 +292,21 @@ export default function ReceiptLogDecoder() {
       setLogs(parsedLogs);
       setSummary({
         from: tx.from,
-        to: tx.to ?? "Contract Creation",
+        to: tx.to ?? t("合约创建"),
         blockNumber: Number(receipt.blockNumber),
-        status: receipt.status === "success" ? "Success" : "Failed",
+        status: receipt.status === "success" ? t("成功") : t("已回滚"),
         decodedCount: parsedLogs.length,
         unmatchedCount,
       });
       setQueried(true);
-      toast.success(`[DECODE_OK] 解析完成，命中 ${parsedLogs.length} 条事件`);
+      toast.success(t("[DECODE_OK] 解析完成，命中 {0} 条事件", parsedLogs.length));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "未知错误";
-      toast.error(`[DECODE_FAILED] 查询事件日志失败: ${message}`);
+      const message = error instanceof Error ? t(error.message) : t("未知错误");
+      toast.error(t("[DECODE_FAILED] 查询事件日志失败: {0}", message));
     } finally {
       setLoading(false);
     }
-  }, [currentAbi, txHash, provider]);
+  }, [currentAbi, txHash, provider, t]);
 
   const handleClear = () => {
     setTxHash("");
@@ -317,7 +320,7 @@ export default function ReceiptLogDecoder() {
   return (
     <div className="space-y-4">
       <div className="border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 space-y-3">
-        <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">[TRANSACTION_HASH]</p>
+        <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">{t("[TRANSACTION_HASH]")}</p>
         <div className="terminal-prompt-wrap">
           <input
             id="event-tx-hash"
@@ -336,11 +339,11 @@ export default function ReceiptLogDecoder() {
       <div className="border border-[var(--terminal-separator)]">
         <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)]">
           <p className="text-[11px] tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">
-            [ABI_SOURCE]
+            {t("[ABI_SOURCE]")}
           </p>
         </div>
         <div className="p-3 space-y-3">
-          <div className="flex gap-1 p-1 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" role="tablist" aria-label="ABI 来源">
+          <div className="flex gap-1 p-1 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" role="tablist" aria-label={t("ABI 来源")}>
             <button
               type="button"
               role="tab"
@@ -353,7 +356,7 @@ export default function ReceiptLogDecoder() {
               }`}
             >
               <Database size={13} aria-hidden="true" />
-              SAVED
+              {t("SAVED")}
             </button>
             <button
               type="button"
@@ -367,14 +370,14 @@ export default function ReceiptLogDecoder() {
               }`}
             >
               <Edit3 size={13} aria-hidden="true" />
-              MANUAL
+              {t("MANUAL")}
             </button>
           </div>
 
           {mode === "saved" ? (
             <div>
               <label htmlFor="saved-contract-select" className="block text-[12px] font-medium text-[var(--terminal-text-secondary)] mb-1.5">
-                Select Contract ABI
+                {t("Select Contract ABI")}
               </label>
               <select
                 id="saved-contract-select"
@@ -384,7 +387,7 @@ export default function ReceiptLogDecoder() {
                 className="terminal-input cursor-pointer text-[13px]"
                 disabled={contractsLoading}
               >
-                <option value="">{contractsLoading ? "Loading..." : "Select contract..."}</option>
+                <option value="">{contractsLoading ? "Loading..." : t("Select contract...")}</option>
                 {contracts.map((contract) => (
                   <option key={contract.id} value={String(contract.id)}>
                     {contract.name} ({shortenHash(contract.address)})
@@ -404,7 +407,7 @@ export default function ReceiptLogDecoder() {
                 onChange={(event) => setManualAbi(event.target.value)}
                 className="terminal-input font-mono text-[13px] resize-none"
                 rows={6}
-                placeholder="Paste ABI JSON array..."
+                placeholder={t("Paste ABI JSON array...")}
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -425,10 +428,10 @@ export default function ReceiptLogDecoder() {
           ) : (
             <FileSearch size={14} aria-hidden="true" />
           )}
-          <span>{loading ? "DECODING..." : "DECODE_EVENTS"}</span>
+          <span>{loading ? t("DECODING...") : t("DECODE_EVENTS")}</span>
         </button>
         <button type="button" className="terminal-btn terminal-btn-secondary" onClick={handleClear}>
-          CLEAR
+          {t("CLEAR")}
         </button>
       </div>
 
@@ -437,23 +440,23 @@ export default function ReceiptLogDecoder() {
           <div className="border border-[var(--terminal-separator)]">
             <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center gap-2">
               <ScrollText size={14} className="text-[var(--terminal-blue)]" aria-hidden="true" />
-              <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">[RECEIPT_SUMMARY]</span>
+              <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">{t("[RECEIPT_SUMMARY]")}</span>
             </div>
             <div className="p-3 space-y-0">
-              <SummaryRow label="Tx Hash" value={txHash.trim()} />
-              <SummaryRow label="From" value={summary.from} />
-              <SummaryRow label="To" value={summary.to} />
-              <SummaryRow label="Block" value={summary.blockNumber.toString()} />
-              <SummaryRow label="Status" value={summary.status} />
-              <SummaryRow label="Decoded Logs" value={summary.decodedCount.toString()} />
-              <SummaryRow label="Unmatched Logs" value={summary.unmatchedCount.toString()} />
+              <SummaryRow label={t("Tx Hash")} value={txHash.trim()} />
+              <SummaryRow label={t("From")} value={summary.from} />
+              <SummaryRow label={t("To")} value={summary.to} />
+              <SummaryRow label={t("Block")} value={summary.blockNumber.toString()} />
+              <SummaryRow label={t("Status")} value={summary.status} />
+              <SummaryRow label={t("Decoded Logs")} value={summary.decodedCount.toString()} />
+              <SummaryRow label={t("Unmatched Logs")} value={summary.unmatchedCount.toString()} />
             </div>
           </div>
 
           {logs.length > 0 ? (
             <div className="border border-[var(--terminal-separator)]">
               <div className="px-3 py-2 border-b border-[var(--terminal-separator)] bg-[var(--terminal-fill)] flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">[DECODED_LOGS]</span>
+                <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[var(--terminal-text-secondary)]">{t("[DECODED_LOGS]")}</span>
                 <span className="terminal-chip">{logs.length}</span>
               </div>
               <div className="p-3 space-y-3">
@@ -464,13 +467,13 @@ export default function ReceiptLogDecoder() {
             </div>
           ) : (
             <div className="p-4 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)] text-[13px] text-[var(--terminal-text-secondary)]">
-              [EMPTY_RESULT] 未匹配到当前 ABI 可解析的事件。
+              {t("[EMPTY_RESULT] 未匹配到当前 ABI 可解析的事件。")}
             </div>
           )}
 
           {summary.unmatchedCount > 0 && (
             <div className="p-4 bg-[var(--terminal-orange)]/5 border border-[var(--terminal-orange)]/20 text-[13px] text-[var(--terminal-text-secondary)]">
-              有 {summary.unmatchedCount} 条日志未能被当前 ABI 解析，通常表示这笔交易还触发了其他合约事件，或者 ABI 不完整。
+              {t("有")} {summary.unmatchedCount} {t("条日志未能被当前 ABI 解析，通常表示这笔交易还触发了其他合约事件，或者 ABI 不完整。")}
             </div>
           )}
         </animated.div>

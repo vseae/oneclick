@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 
 interface ValueDisplayProps {
@@ -15,6 +16,7 @@ interface ValueDisplayProps {
  * are shown verbatim.
  */
 export default function ValueDisplay({ value, className }: ValueDisplayProps) {
+  const { t } = useLanguage();
   const decimals = useValueDecimals();
   const formatted = formatValueForDecimals(value, decimals);
 
@@ -24,7 +26,7 @@ export default function ValueDisplay({ value, className }: ValueDisplayProps) {
       {formatted !== null && (
         <span className="mt-0.5 block text-[11px] text-[var(--terminal-text-secondary)]">
           = {formatted}
-          <span className="ml-1 opacity-60">({decimals} 位小数)</span>
+          <span className="ml-1 opacity-60">({decimals} {t("位小数)")}</span>
         </span>
       )}
     </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,13 +11,14 @@ interface ResultRowProps {
 
 /** Read-only output row with a copy affordance, used by the epoch tool. */
 export default function ResultRow({ label, value }: ResultRowProps) {
+  const { t } = useLanguage();
   const copyValue = async () => {
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("[COPIED] 已复制到剪贴板");
+      toast.success(t("[COPIED] 已复制到剪贴板"));
     } catch {
-      toast.error("[COPY_FAILED] 复制失败");
+      toast.error(t("[COPY_FAILED] 复制失败"));
     }
   };
 
@@ -34,8 +36,8 @@ export default function ResultRow({ label, value }: ResultRowProps) {
         type="button"
         onClick={() => void copyValue()}
         className="shrink-0 border border-transparent p-0.5 text-[var(--terminal-text-secondary)] transition-colors hover:border-[var(--terminal-separator)] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
-        aria-label={`复制 ${label}`}
-        data-tooltip={`复制 ${label}`}
+        aria-label={t("复制 {0}", label)}
+        data-tooltip={t("复制 {0}", label)}
       >
         <Copy size={11} aria-hidden="true" />
       </button>

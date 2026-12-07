@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Folder, FolderOpen, MoreHorizontal } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -22,6 +23,7 @@ interface ContractDirectoryCatalogProps {
 }
 
 export default function ContractDirectoryCatalog({ contracts, directories, chainId, searching, selectedContracts, disabled, onCollapseChange, renderContract, openDirectoryMenuId, onOpenDirectoryMenu, onMove }: ContractDirectoryCatalogProps) {
+  const { t } = useLanguage();
   const storageKey = `oneclick:collapsed-directories:v1:${chainId}`;
   const [collapsed, setCollapsed] = useState<number[]>(() => {
     try {
@@ -119,12 +121,12 @@ export default function ContractDirectoryCatalog({ contracts, directories, chain
             <div
               {...dropHandlers(directory.id)}
               className={`rounded-lg border transition-colors ${highlighted ? "border-[var(--terminal-blue)] bg-[var(--terminal-blue)]/10" : "border-transparent"}`}
-              aria-label={`目录 ${directory.name}`}
+              aria-label={t("目录 {0}", directory.name)}
             >
               <div className="group flex items-center gap-0.5">
                 <CollapsibleTrigger
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-2 text-left text-[13px] hover:bg-[var(--terminal-hover)] focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]"
-                  data-tooltip={`${open ? "折叠" : "展开"}目录 ${directory.name}`}
+                  data-tooltip={t("{0}目录 {1}", open ? t("折叠") : t("展开"), directory.name)}
                 >
                   <ChevronRight size={12} className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden="true" />
                   {open ? <FolderOpen size={16} strokeWidth={1.75} className="shrink-0 text-[var(--terminal-text-secondary)]" aria-hidden="true" /> : <Folder size={16} strokeWidth={1.75} className="shrink-0 text-[var(--terminal-text-secondary)]" aria-hidden="true" />}
@@ -134,10 +136,10 @@ export default function ContractDirectoryCatalog({ contracts, directories, chain
                 <button
                   type="button"
                   className="side-icon shrink-0 opacity-60 hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`管理目录 ${directory.name}`}
+                  aria-label={t("管理目录 {0}", directory.name)}
                   aria-haspopup="menu"
                   aria-expanded={openDirectoryMenuId === directory.id}
-                  data-tooltip="目录操作"
+                  data-tooltip={t("目录操作")}
                   onClick={(event) => {
                     event.stopPropagation();
                     onOpenDirectoryMenu(event.currentTarget, directory);
@@ -147,7 +149,7 @@ export default function ContractDirectoryCatalog({ contracts, directories, chain
                 </button>
               </div>
               <CollapsibleContent className="ml-3 border-l border-[var(--terminal-separator)] pl-2">
-                {items.length ? renderRows(items, open) : <p className="px-1 py-2 text-[11px] text-[var(--terminal-text-secondary)]">拖动合约到此目录</p>}
+                {items.length ? renderRows(items, open) : <p className="px-1 py-2 text-[11px] text-[var(--terminal-text-secondary)]">{t("拖动合约到此目录")}</p>}
               </CollapsibleContent>
             </div>
           </Collapsible>
@@ -155,10 +157,10 @@ export default function ContractDirectoryCatalog({ contracts, directories, chain
       })}
       <section
         {...dropHandlers(null)}
-        aria-label="未分组合约"
+        aria-label={t("未分组合约")}
         className={`rounded-lg border p-1 transition-colors ${dropTarget === "ungrouped" ? "border-[var(--terminal-blue)] bg-[var(--terminal-blue)]/10" : "border-transparent"}`}
       >
-        <p className="mb-1.5 px-1 text-[11px] text-[var(--terminal-text-secondary)]">未分组 <span className="ml-1">{groups.get(null)?.length ?? 0}</span></p>
+        <p className="mb-1.5 px-1 text-[11px] text-[var(--terminal-text-secondary)]">{t("未分组")} <span className="ml-1">{groups.get(null)?.length ?? 0}</span></p>
         <div>
           {renderRows(groups.get(null) ?? [])}
         </div>

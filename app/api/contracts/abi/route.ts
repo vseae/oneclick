@@ -1,8 +1,9 @@
-import { fail, ok, parseOptionalPositiveInteger } from "@/app/api/_lib/responses";
+import { apiResponses, parseOptionalPositiveInteger } from "@/app/api/_lib/responses";
 import { contractAddressSchema } from "@/lib/contract-validation";
 import { listEtherscanAbiChains, resolveContractAbi } from "@/lib/server/contract-abi-lookup";
 
 export async function GET(request: Request) {
+  const { ok, fail } = apiResponses(request);
   const { searchParams } = new URL(request.url);
   const rawAddress = searchParams.get("address");
   const rawChainId = searchParams.get("chainId");

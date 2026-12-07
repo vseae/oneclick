@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import type { Abi } from "viem";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ interface EditContractDialogProps {
 type FieldErrors = Partial<Record<"name" | "address" | "abi", string>>;
 
 export default function EditContractDialog({ contract, onClose, onSaved }: EditContractDialogProps) {
+  const { t } = useLanguage();
   const [name, setName] = useState(contract.name);
   const [address, setAddress] = useState(contract.address);
   const [abiText, setAbiText] = useState(() =>
@@ -48,13 +50,13 @@ export default function EditContractDialog({ contract, onClose, onSaved }: EditC
     try {
       abi = parseAbiText(abiText);
     } catch (error) {
-      abiError = error instanceof Error ? error.message : "ABI 无效";
+      abiError = error instanceof Error ? t(error.message) : t("ABI 无效");
     }
 
     const nextErrors: FieldErrors = {};
     if (!nameResult.success) nextErrors.name = nameResult.error.issues[0]?.message;
     if (!addressResult.success) nextErrors.address = addressResult.error.issues[0]?.message;
-    if (!abi || abiError) nextErrors.abi = abiError || "ABI 无效";
+    if (!abi || abiError) nextErrors.abi = abiError || t("ABI 无效");
 
     setErrors(nextErrors);
     if (!nameResult.success || !addressResult.success || !abi) return;
@@ -67,10 +69,10 @@ export default function EditContractDialog({ contract, onClose, onSaved }: EditC
         abi,
       });
       await onSaved();
-      toast.success("合约信息已更新");
+      toast.success(t("合约信息已更新"));
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败");
+      toast.error(error instanceof Error ? t(error.message) : t("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -80,32 +82,32 @@ export default function EditContractDialog({ contract, onClose, onSaved }: EditC
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent className="max-h-[88vh] max-w-lg gap-0 overflow-y-auto bg-white p-0">
         <DialogHeader className="border-b border-[var(--terminal-separator)] p-4 pr-12">
-          <DialogTitle className="text-[14px] font-medium">编辑合约</DialogTitle>
+          <DialogTitle className="text-[14px] font-medium">{t("编辑合约")}</DialogTitle>
           <DialogDescription className="text-[11px]">
-            修改名称、地址或 ABI，保存后立即生效。
+            {t("修改名称、地址或 ABI，保存后立即生效。")}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={save} className="space-y-3 p-4">
           <div>
             <label htmlFor="edit-contract-name" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">
-              合约名称
+              {t("合约名称")}
             </label>
             <input
               id="edit-contract-name"
               className="terminal-input"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="例如：USDT"
+              placeholder={t("例如：USDT")}
               autoComplete="off"
               aria-invalid={Boolean(errors.name)}
             />
-            {errors.name && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{errors.name}</p>}
+            {errors.name && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{t(errors.name)}</p>}
           </div>
 
           <div>
             <label htmlFor="edit-contract-address" className="mb-1 block text-[12px] font-medium text-[var(--terminal-text-secondary)]">
-              合约地址
+              {t("合约地址")}
             </label>
             <input
               id="edit-contract-address"
@@ -117,7 +119,7 @@ export default function EditContractDialog({ contract, onClose, onSaved }: EditC
               spellCheck={false}
               aria-invalid={Boolean(errors.address)}
             />
-            {errors.address && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{errors.address}</p>}
+            {errors.address && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{t(errors.address)}</p>}
           </div>
 
           <div>
@@ -134,15 +136,15 @@ export default function EditContractDialog({ contract, onClose, onSaved }: EditC
               autoComplete="off"
               aria-invalid={Boolean(errors.abi)}
             />
-            {errors.abi && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{errors.abi}</p>}
+            {errors.abi && <p role="alert" className="mt-1 text-[11px] text-[var(--terminal-red)]">{t(errors.abi)}</p>}
           </div>
 
           <DialogFooter className="!m-0 !border-0 !bg-transparent !p-0 pt-2">
             <button type="button" className="terminal-btn terminal-btn-secondary" onClick={onClose} disabled={saving}>
-              取消
+              {t("取消")}
             </button>
             <button type="submit" className="terminal-btn terminal-btn-primary" disabled={saving}>
-              {saving ? "保存中…" : "保存"}
+              {saving ? t("保存中…") : t("保存")}
             </button>
           </DialogFooter>
         </form>

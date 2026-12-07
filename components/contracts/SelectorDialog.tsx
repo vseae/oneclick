@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useMemo, useState } from "react";
 import { abiSignature, normalizeAbi } from "@/lib/abi";
 import { Check, Copy } from "lucide-react";
@@ -20,16 +21,17 @@ interface SelectorDialogProps {
 }
 
 export default function SelectorDialog({ contract, onClose }: SelectorDialogProps) {
+  const { t } = useLanguage();
   const parsed = useMemo(() => {
     try {
       return { items: parseAbiSelectors(contract.abi), error: null as string | null };
     } catch (error) {
       return {
         items: [] as SelectorItem[],
-        error: error instanceof Error ? error.message : "ABI 无法解析",
+        error: error instanceof Error ? t(error.message) : t("ABI 无法解析"),
       };
     }
-  }, [contract.abi]);
+  }, [contract.abi, t]);
 
   const functions = useMemo(() => {
     try { return normalizeAbi(contract.abi).filter((item) => item.type === "function"); }
@@ -42,10 +44,10 @@ export default function SelectorDialog({ contract, onClose }: SelectorDialogProp
     try {
       await navigator.clipboard.writeText(item.selector);
       setCopied(item.selector);
-      toast.success("Selector 已复制");
+      toast.success(t("Selector 已复制"));
       window.setTimeout(() => setCopied(null), 1200);
     } catch {
-      toast.error("复制失败，请手动选择文本复制");
+      toast.error(t("复制失败，请手动选择文本复制"));
     }
   };
 
@@ -60,7 +62,7 @@ export default function SelectorDialog({ contract, onClose }: SelectorDialogProp
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[82vh] gap-0 overflow-hidden bg-white p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-[var(--terminal-separator)] p-4 pr-12">
-          <DialogTitle className="text-[14px] font-medium">{contract.name} · Selector</DialogTitle>
+          <DialogTitle className="text-[14px] font-medium">{contract.name} {t("· Selector")}</DialogTitle>
           <DialogDescription className="break-all font-mono text-[11px]">
             {contract.address}
           </DialogDescription>
@@ -68,11 +70,11 @@ export default function SelectorDialog({ contract, onClose }: SelectorDialogProp
         <div className="max-h-[62vh] overflow-y-auto p-3">
           {parsed.error ? (
             <p role="alert" className="px-2 py-8 text-center text-[12px] text-[var(--terminal-red)]">
-              ABI 无法解析：{parsed.error}
+              {t("ABI 无法解析：")}{parsed.error}
             </p>
           ) : parsed.items.length === 0 ? (
             <p className="py-8 text-center text-[12px] text-[var(--terminal-text-secondary)]">
-              没有可用的 Selector
+              {t("没有可用的 Selector")}
             </p>
           ) : (
             parsed.items.map((item) => (
@@ -89,8 +91,8 @@ export default function SelectorDialog({ contract, onClose }: SelectorDialogProp
                   type="button"
                   onClick={() => void copy(item)}
                   className="side-icon"
-                  aria-label={`复制 ${item.signature} 的 selector`}
-                  data-tooltip="复制 selector"
+                  aria-label={t("复制 {0} 的 selector", item.signature)}
+                  data-tooltip={t("复制 selector")}
                 >
                   {copied === item.selector ? <Check size={13} /> : <Copy size={13} />}
                 </button>
