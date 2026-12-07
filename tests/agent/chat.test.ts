@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { encodeAbiParameters, encodeEventTopics, parseAbiItem } from "viem";
 import { GET, POST } from "@/app/api/chat/route";
+import { interactionDraftSchema, validateWriteDraft } from "@/lib/agent/contracts";
 import { createAgentTools } from "@/lib/server/agent-tools";
 import { createSqliteStore, getSqliteStore } from "@/lib/server/sqlite-store";
 
@@ -13,9 +15,10 @@ vi.mock("@/lib/server/sqlite-store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/server/sqlite-store")>(),
   getSqliteStore: vi.fn(),
 }));
+const { getTransactionReceipt } = vi.hoisted(() => ({ getTransactionReceipt: vi.fn() }));
 vi.mock("viem", async (importOriginal) => ({
   ...await importOriginal<typeof import("viem")>(),
-  createPublicClient: () => ({ readContract: async () => "TST" }),
+  createPublicClient: () => ({ readContract: async () => "TST", getTransactionReceipt }),
 }));
 
 const { openai } = await import("@ai-sdk/openai");
@@ -102,16 +105,44 @@ describe("Contract Assistant", () => {
     expect(await GET(new NextRequest(route)).json()).toMatchObject({ messages: [] });
   });
 
+  it("recognizes browser same-origin requests behind Next's internal origin and rejects cross-origin callers", async () => {
+    const headers = { Origin: "http://127.0.0.1:3006", "Sec-Fetch-Site": "same-origin" };
+    expect(GET(new NextRequest(route, { headers })).status).toBe(200);
+    expect(await POST(new NextRequest(route, {
+      method: "POST", headers: { ...headers, "Sec-Fetch-Site": "cross-site" },
+    }))).toMatchObject({ status: 403 });
+  });
+
   it("retains the saved ABI and only prepares a draft for a valid write function", async () => {
     const tools = createAgentTools(store, userText);
     const input = { chainId: 1, address, name: "Test" };
     expect(await tools.import_contract.execute(input, execution)).toMatchObject({ status: "imported" });
     expect(await tools.import_contract.execute({ ...input, name: "Changed" }, execution)).toMatchObject({ status: "existing" });
     expect(store.getContractById(1)?.name).toBe("Test");
-    expect(await tools.prepare_write.execute({ contractId: 1, signature: "deposit()", params: [], valueInput: "0.01" }, execution))
-      .toMatchObject({ address, signature: "deposit()", valueInput: "0.01" });
+    const draft = await tools.prepare_write.execute({ contractId: 1, signature: "deposit()", params: [], valueInput: "0.01" }, execution);
+    expect(draft).toMatchObject({ address, signature: "deposit()", valueInput: "0.01" });
+    expect(validateWriteDraft(store.getContractById(1)?.abi, interactionDraftSchema.parse(draft))).toBe("deposit()");
     expect(() => tools.prepare_write.execute({ contractId: 1, signature: "symbol()", params: [], valueInput: "" }, execution)).toThrow("read-only");
     expect(store.listHistory()).toEqual([]);
+  });
+
+  it("decodes receipt events against the saved ABI and runs deterministic EVM tools", async () => {
+    const event = parseAbiItem("event ValueSet(uint256 value)");
+    const hash = `0x${"12".repeat(32)}`;
+    store.upsertContract({ name: "Test", address, chainId: 1, abi: [event] });
+    getTransactionReceipt.mockResolvedValueOnce({
+      status: "success", blockNumber: BigInt(10),
+      logs: [{
+        address, logIndex: 0, topics: encodeEventTopics({ abi: [event], eventName: "ValueSet" }),
+        data: encodeAbiParameters(event.inputs, [BigInt(42)]),
+      }],
+    });
+    const tools = createAgentTools(store, "");
+    expect(await tools.decode_receipt_logs.execute({ chainId: 1, hash, offset: 0 }, execution))
+      .toMatchObject({ hash, logs: [{ decoded: { name: "ValueSet", params: [{ value: "42" }] } }] });
+    expect(await tools.use_evm_tool.execute({
+      operation: "parse_units", input: "1", decimals: 18, types: null,
+    }, execution)).toMatchObject({ result: "1000000000000000000" });
   });
 
   it("keeps simultaneous turns from overwriting one another", () => {

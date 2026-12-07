@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { abiSelector, abiSignature, normalizeAbi } from "@/lib/abi";
+import { abiSignature, normalizeAbi } from "@/lib/abi";
 import { contractAddressSchema } from "@/lib/contract-validation";
 import { isPayableMethod, isWriteMethod, parseMethodParams } from "@/lib/contract-utils";
 import { parseAmount } from "@/lib/convert";
@@ -37,8 +37,11 @@ export function validateWriteDraft(abi: unknown, draft: AgentInteractionDraft) {
     const currency = getNativeCurrency(draft.chainId);
     if (!currency || !isPayableMethod(method)) throw new Error("This function cannot receive native currency.");
     const amount = parseAmount(draft.valueInput, currency.decimals);
-    if (!amount.ok) throw new Error("Enter a valid native currency amount.");
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+|0x[0-9a-f]+)$/i.test(draft.valueInput.trim()) ||
+      !amount.ok || amount.value >= BigInt(2) ** BigInt(256)) {
+      throw new Error("Enter a valid native currency amount within the transaction limit.");
+    }
   }
 
-  return abiSelector(method);
+  return abiSignature(method);
 }

@@ -126,13 +126,13 @@ export default function Home() {
       throw new Error(t("请先将钱包切换到 {0}。", network));
     }
     if (draft) {
-      const selector = validateWriteDraft(record.abi, draft);
+      const signature = validateWriteDraft(record.abi, draft);
       const key = getContractTargetKey(record);
       handlePanelStateChange(record, (previous) => ({
         ...previous,
         activeTab: "write",
         methodSearch: "",
-        methods: { ...previous.methods, [selector]: { expanded: true, params: draft.params, valueInput: draft.valueInput } },
+        methods: { ...previous.methods, [signature]: { expanded: true, params: draft.params, valueInput: draft.valueInput } },
       }));
       setDraftRevisions((previous) => ({ ...previous, [key]: (previous[key] ?? 0) + 1 }));
     }

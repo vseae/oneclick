@@ -34,9 +34,12 @@ function fail(error: string, status: number) {
 }
 
 function isCrossOrigin(request: NextRequest) {
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site === "same-origin") return false;
+  if (site === "cross-site" || site === "same-site") return true;
   const origin = request.headers.get("Origin");
-  return request.headers.get("Sec-Fetch-Site") === "cross-site" ||
-    (origin !== null && origin !== request.nextUrl.origin);
+  const host = request.headers.get("Host") ?? request.nextUrl.host;
+  return origin !== null && origin !== `${request.nextUrl.protocol}//${host}`;
 }
 
 export function GET(request: NextRequest) {
