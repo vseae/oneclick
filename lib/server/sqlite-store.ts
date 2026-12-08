@@ -766,6 +766,13 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     return row ? parseJson<UIMessage[]>(row.messages) : [];
   };
 
+  const clearAgentChat = db.transaction((id: string, now: number): boolean => {
+    const active = db.prepare("SELECT 1 FROM agent_chats WHERE id = ? AND lockedUntil > ?").get(id, now);
+    if (active) return false;
+    db.prepare("DELETE FROM agent_chats WHERE id = ?").run(id);
+    return true;
+  }).immediate;
+
   const beginAgentChatTurn = (id: string, turnId: string, message: UIMessage, now: number, lockedUntil: number): UIMessage[] | null => {
     const existing = loadAgentChat(id);
     const messages = (existing.some((item) => item.id === message.id) ? existing : [...existing, message]).slice(-80);
@@ -813,6 +820,7 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     exportLocalData,
     importLocalData,
     loadAgentChat,
+    clearAgentChat,
     startAgentChatTurn,
     finishAgentChatTurn,
     close,

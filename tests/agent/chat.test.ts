@@ -5,7 +5,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, parseAbiItem, toEventSelector, toFunctionSelector } from "viem";
-import { GET, POST } from "@/app/api/chat/route";
+import { DELETE, GET, POST } from "@/app/api/chat/route";
 import { GET as GET_MODELS } from "@/app/api/chat/models/route";
 import { interactionDraftSchema, validateWriteDraft } from "@/lib/agent/contracts";
 import { agentModelRegistry } from "@/lib/server/agent-models";
@@ -243,6 +243,31 @@ describe("Contract Assistant", () => {
     expect(await POST(new NextRequest(route, {
       method: "POST", headers: { ...headers, "Sec-Fetch-Site": "cross-site" },
     }))).toMatchObject({ status: 403 });
+  });
+
+  it("clears only the current browser's saved conversation when no reply is in progress", async () => {
+    const first = GET(new NextRequest(route)).cookies.get("evmclick-agent-session")!;
+    const second = GET(new NextRequest(route)).cookies.get("evmclick-agent-session")!;
+    const request = (cookie: typeof first, method = "GET", site = "same-origin") => new NextRequest(route, {
+      method,
+      headers: { Cookie: `${cookie.name}=${cookie.value}`, "Sec-Fetch-Site": site },
+    });
+    const message = { id: "saved", role: "user" as const, parts: [{ type: "text" as const, text: "Previous message" }] };
+    const now = Date.now();
+    store.startAgentChatTurn(first.value, "first-turn", message, now, now + 75_000);
+    store.startAgentChatTurn(second.value, "second-turn", message, now, now + 75_000);
+
+    expect(DELETE(request(first, "DELETE", "cross-site")).status).toBe(403);
+    expect(DELETE(request(first, "DELETE")).status).toBe(409);
+    expect(await GET(request(first)).json()).toMatchObject({ messages: [message] });
+    store.finishAgentChatTurn(first.value, "first-turn", [message]);
+
+    expect(DELETE(request(first, "DELETE")).status).toBe(204);
+    expect(DELETE(request(first, "DELETE")).status).toBe(204);
+    expect(await GET(request(first)).json()).toMatchObject({ messages: [] });
+    expect(await GET(request(second)).json()).toMatchObject({ messages: [message] });
+    expect(store.startAgentChatTurn(first.value, "next-turn", { ...message, id: "new" }, now, now + 75_000))
+      .toEqual([{ ...message, id: "new" }]);
   });
 
   it("retains the saved ABI and only prepares a draft for a valid write function", async () => {

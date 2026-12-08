@@ -66,6 +66,16 @@ export function GET(request: NextRequest) {
   return response;
 }
 
+export function DELETE(request: NextRequest) {
+  if (isCrossOrigin(request)) return fail("The chat can only be accessed from this EVMClick instance.", 403);
+  const id = sessionId(request);
+  if (!id) return fail("Open the chat again to initialize a session.", 400);
+  if (!getSqliteStore().clearAgentChat(id, Date.now())) {
+    return fail("This chat already has a response in progress.", 409);
+  }
+  return new NextResponse(null, { status: 204, headers });
+}
+
 export async function POST(request: NextRequest) {
   if (isCrossOrigin(request)) return fail("The chat can only be accessed from this EVMClick instance.", 403);
   const id = sessionId(request);

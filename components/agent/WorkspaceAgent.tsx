@@ -1,10 +1,10 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ArrowUp, ChevronRight, CircleAlert, LoaderCircle, MessageSquare, Square, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AgentModelPicker, useAgentModelPicker } from "@/components/agent/AgentModelPicker";
 import { Button } from "@/components/ui/button";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
@@ -25,6 +25,8 @@ interface ChatSession {
   messages: UIMessage[];
   configured: boolean;
 }
+
+const sessionQueryKey = ["workspace-agent-session"];
 
 async function loadChat(): Promise<ChatSession> {
   const response = await fetch("/api/chat", { cache: "no-store" });
@@ -106,31 +108,15 @@ export default function WorkspaceAgent(props: WorkspaceAgentProps) {
 
 function AgentPanel({ open, onClose, ...props }: WorkspaceAgentProps & { open: boolean; onClose: () => void }) {
   const { t } = useLanguage();
-  const closeButton = useRef<HTMLButtonElement>(null);
   const session = useQuery({
-    queryKey: ["workspace-agent-session"],
+    queryKey: sessionQueryKey,
     queryFn: loadChat,
     staleTime: Infinity,
     retry: false,
   });
-  const network = SUPPORTED_CHAINS.find(({ id }) => id === props.chainId)?.name ?? props.chainId;
-  useEffect(() => {
-    if (open) closeButton.current?.focus();
-  }, [open]);
-
   return (
     <div className="flex h-[min(36rem,calc(100dvh-6rem))] flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
-          <h2 id="workspace-agent-title" className="text-sm font-semibold">{t("合约助手")}</h2>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground" title={props.currentContract?.address}>
-            {network ?? t("未选择网络")}{props.currentContract ? ` · ${props.currentContract.name}` : ""}
-          </p>
-        </div>
-        <Button ref={closeButton} size="icon" variant="ghost" aria-label={t("关闭助手")} onClick={onClose}>
-          <X aria-hidden="true" />
-        </Button>
-      </header>
+      {!session.isSuccess && <AgentPanelHeader {...props} open={open} onClose={onClose} />}
       {session.isPending ? (
         <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground" role="status">
           <LoaderCircle className="size-4 motion-safe:animate-spin" />{t("正在加载对话")}
@@ -147,14 +133,44 @@ function AgentPanel({ open, onClose, ...props }: WorkspaceAgentProps & { open: b
   );
 }
 
+function AgentPanelHeader({
+  chainId, currentContract, open, onClose, children,
+}: Pick<WorkspaceAgentProps, "chainId" | "currentContract"> & { open: boolean; onClose: () => void; children?: ReactNode }) {
+  const { t } = useLanguage();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const network = SUPPORTED_CHAINS.find(({ id }) => id === chainId)?.name ?? chainId;
+  useEffect(() => {
+    if (open) closeButton.current?.focus();
+  }, [open]);
+
+  return (
+    <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
+      <div className="min-w-0">
+        <h2 id="workspace-agent-title" className="text-sm font-semibold">{t("合约助手")}</h2>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={currentContract?.address}>
+          {network ?? t("未选择网络")}{currentContract ? ` · ${currentContract.name}` : ""}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {children}
+        <Button ref={closeButton} size="icon" variant="ghost" aria-label={t("关闭助手")} onClick={onClose}>
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+    </header>
+  );
+}
+
 function AgentConversation({
   session, chainId, currentContract, onOpenContract, onWorkspaceChanged, open, onClose,
 }: WorkspaceAgentProps & { session: ChatSession; open: boolean; onClose: () => void }) {
   const { t, locale } = useLanguage();
+  const queryClient = useQueryClient();
   const picker = useAgentModelPicker();
   const [input, setInput] = useState("");
   const [actionError, setActionError] = useState("");
   const [applying, setApplying] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const compose = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
@@ -166,7 +182,7 @@ function AgentConversation({
     }),
   }));
 
-  const { messages, sendMessage, status, stop, error, clearError } = useChat({
+  const { messages, setMessages, sendMessage, status, stop, error, clearError } = useChat({
     messages: session.messages,
     transport,
     experimental_throttle: 60,
@@ -194,7 +210,7 @@ function AgentConversation({
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = input.trim();
-    if (!text || busy || !session.configured || !picker.model) return;
+    if (!text || busy || clearing || !session.configured || !picker.model) return;
     setInput("");
     setActionError("");
     clearError();
@@ -207,6 +223,30 @@ function AgentConversation({
         context: { chainId: chainId ?? null, contractId: currentContract?.id ?? null, locale },
       },
     });
+  }
+
+  async function clearConversation() {
+    if (!confirm(t("确定清空当前会话？此操作无法撤销。"))) return;
+    setClearing(true);
+    setActionError("");
+    try {
+      const response = await fetch("/api/chat", { method: "DELETE" });
+      if (response.status === 409) {
+        setActionError(t("会话正在回复，请稍后再试。"));
+      } else if (!response.ok) {
+        setActionError(t("无法清空会话，请重试。"));
+      } else {
+        follow.current = true;
+        clearError();
+        setMessages([]);
+        queryClient.setQueryData<ChatSession>(sessionQueryKey, { ...session, messages: [] });
+        compose.current?.focus();
+      }
+    } catch {
+      setActionError(t("无法清空会话，请重试。"));
+    } finally {
+      setClearing(false);
+    }
   }
 
   async function apply(contract: ContractReference, draft?: AgentInteractionDraft) {
@@ -225,6 +265,17 @@ function AgentConversation({
 
   return (
     <>
+      <AgentPanelHeader chainId={chainId} currentContract={currentContract} open={open} onClose={onClose}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={!messages.length || busy || clearing || applying}
+          onClick={() => void clearConversation()}
+        >
+          {t("清空会话")}
+        </Button>
+      </AgentPanelHeader>
       <AgentModelPicker picker={picker} disabled={busy} />
       <div
         ref={scroll}
@@ -262,7 +313,7 @@ function AgentConversation({
                         {label} · {t(busy ? "正在执行" : "已中止")}
                       </p>;
                     }
-                    return <AgentToolResult key={part.toolCallId} label={label} name={name} output={part.output} disabled={applying} onApply={apply} />;
+                    return <AgentToolResult key={part.toolCallId} label={label} name={name} output={part.output} disabled={applying || clearing} onApply={apply} />;
                   })}
                 </MessageContent>
               </Message>
@@ -321,7 +372,7 @@ function AgentConversation({
               <Square aria-hidden="true" />
             </Button>
           ) : (
-            <Button size="icon" type="submit" aria-label={t("发送消息")} disabled={!session.configured || !picker.model || !input.trim()}>
+            <Button size="icon" type="submit" aria-label={t("发送消息")} disabled={clearing || !session.configured || !picker.model || !input.trim()}>
               <ArrowUp aria-hidden="true" />
             </Button>
           )}
