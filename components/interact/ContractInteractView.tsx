@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
   X,
   Fuel,
   Search,
@@ -38,12 +39,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useWalletClients } from "@/lib/use-wallet-clients";
-import { addHistory, updateHistory as updateLocalHistory } from "@/lib/local-store";
+import { addHistory, lookupContractMetadata, updateHistory as updateLocalHistory } from "@/lib/local-store";
 import { useDiamondFacetNames } from "@/lib/queries";
+import { getTransactionExplorers } from "@/lib/transaction-explorers";
 import type { ContractRecord } from "@/lib/types";
 import ValueDisplay from "@/components/ValueDisplay";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
-import TransactionHash from "@/components/TransactionHash";
+import TransactionHash, { TransactionHashCopy } from "@/components/TransactionHash";
 
 interface MethodFormState {
   expanded?: boolean;
@@ -609,18 +611,40 @@ export default memo(function ContractInteractView({
   );
   const contractChain = getNativeChain(contract.chainId);
   const contractAddress = contract.address.toLowerCase();
+  const chainClient = useMemo(() => contractChain && createDiamondClient(contractChain), [contractChain]);
+  const isActiveAddress = isCurrent && isAddress(contractAddress);
   const { data: inspection } = useQuery({
     queryKey: ["diamond-inspection", contract.chainId, contractAddress],
-    enabled: isCurrent && Boolean(contractChain) && isAddress(contractAddress),
+    enabled: isActiveAddress && Boolean(chainClient),
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      if (!contractChain || !isAddress(contractAddress)) return null;
-      const client = createDiamondClient(contractChain);
-      return inspectDiamond(client, contractAddress, await client.getBlockNumber({ cacheTime: 0 }));
+      if (!chainClient || !isAddress(contractAddress)) return null;
+      return inspectDiamond(chainClient, contractAddress, await chainClient.getBlockNumber({ cacheTime: 0 }));
     },
   });
+  const balance = useQuery({
+    queryKey: ["contract-balance", contract.chainId, contractAddress],
+    enabled: isActiveAddress && Boolean(chainClient),
+    staleTime: 15_000,
+    retry: false,
+    queryFn: () => chainClient && isAddress(contractAddress) ? chainClient.getBalance({ address: contractAddress }) : null,
+  });
+  const metadata = useQuery({
+    queryKey: ["contract-metadata", contract.chainId, contractAddress],
+    enabled: isActiveAddress,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => lookupContractMetadata(contract.chainId, contractAddress, signal),
+  });
+  const balanceText = balance.data != null
+    ? formatNativeAmount(balance.data, contract.chainId, t)
+    : balance.isLoading ? t("加载中…") : "—";
+  const { implementationAddress, creationTxHash } = metadata.data ?? {};
+  const metadataPlaceholder = metadata.isLoading ? t("加载中…") : "—";
+  const creationExplorer = creationTxHash && getTransactionExplorers(contract.chainId, creationTxHash)[0];
   const diamondFacets = inspection?.facets;
   const { data: facetNames } = useDiamondFacetNames(contract.chainId, diamondFacets, isCurrent && methods.length > 0);
   const facetAddressesBySelector = useMemo(() => {
@@ -876,8 +900,7 @@ export default memo(function ContractInteractView({
               {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">{t("钻石代理")}</span>}
             </div>
             <div className="flex items-center gap-1">
-              <p className="truncate font-mono text-[12px] text-[var(--terminal-text-secondary)]" title={contract.address}>{contract.address}</p>
-              <ContractAddressActions address={contract.address} chainId={contract.chainId} />
+              <ContractAddressActions address={contract.address} chainId={contract.chainId} addressClassName="truncate font-mono text-[12px] text-[var(--terminal-text-secondary)]" />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -902,6 +925,29 @@ export default memo(function ContractInteractView({
             )}
           </div>
         </div>
+        <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 text-[12px] text-[var(--terminal-text-secondary)]">
+          <dt>Balance</dt>
+          <dd className="break-all font-mono text-[var(--terminal-text)]">{balanceText}</dd>
+          {implementationAddress && (
+            <>
+              <dt>Impl</dt>
+              <dd className="flex min-w-0 items-center gap-1 font-mono">
+                <ContractAddressActions address={implementationAddress} chainId={contract.chainId} addressClassName="break-all text-[var(--terminal-text)]" />
+              </dd>
+            </>
+          )}
+          <dt>Created at</dt>
+          <dd className="flex min-w-0 items-center gap-1 font-mono">
+            {creationTxHash ? (
+              <TransactionHashCopy hash={creationTxHash} abbreviated className="min-w-0 cursor-pointer break-all text-left text-[var(--terminal-text)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" />
+            ) : metadataPlaceholder}
+            {creationExplorer && (
+              <a href={creationExplorer.url} target="_blank" rel="noopener noreferrer" className="side-icon shrink-0" aria-label={t("查看交易")} data-tooltip={t("查看交易")}>
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            )}
+          </dd>
+        </dl>
       </div>
 
       <div className="p-3 sm:p-4">

@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { zeroAddress } from "viem";
 import * as z from "zod";
 import { contractAddressSchema, contractNameSchema, parseAbiText } from "@/lib/contract-validation";
-import type { ContractAbiLookup, ContractAbiLookupTarget } from "@/lib/types";
+import type { ContractAbiLookup, ContractAbiLookupTarget, ContractMetadata } from "@/lib/types";
 
 const NOT_VERIFIED = "Contract source code not verified";
 const etherscanChainsSchema = z.object({
@@ -19,13 +19,24 @@ export async function listEtherscanAbiChains() {
   return result.map(({ chainid }) => chainid);
 }
 
-async function fetchContractSource(apiKey: string, chainId: number, address: string, signal: AbortSignal) {
+async function fetchContractData(apiKey: string, chainId: number, query: Record<string, string>, signal: AbortSignal) {
   const params = new URLSearchParams({
-    chainid: String(chainId), module: "contract", action: "getsourcecode", address, apikey: apiKey,
+    chainid: String(chainId), module: "contract", ...query, apikey: apiKey,
   });
   const response = await fetch(`https://api.etherscan.io/v2/api?${params}`, { cache: "no-store", signal });
   if (!response.ok) throw new Error("Etherscan 查询失败");
   return response.json();
+}
+
+function fetchContractSource(apiKey: string, chainId: number, address: string, signal: AbortSignal) {
+  return fetchContractData(apiKey, chainId, { action: "getsourcecode", address }, signal);
+}
+
+function parseImplementation(value: unknown, address: string) {
+  const parsed = contractAddressSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const implementation = parsed.data.toLowerCase();
+  return implementation === address || implementation === zeroAddress ? null : implementation;
 }
 
 async function lookupTarget(apiKey: string, chainId: number, address: string) {
@@ -37,13 +48,7 @@ async function lookupTarget(apiKey: string, chainId: number, address: string) {
 
     const entry = Array.isArray(result) ? result[0] : null;
     if (status !== "1" || typeof entry?.ABI !== "string") throw new Error("Etherscan 查询失败");
-    const parsedAddress = contractAddressSchema.safeParse(entry.Implementation);
-    if (parsedAddress.success) {
-      const normalizedAddress = parsedAddress.data.toLowerCase();
-      if (normalizedAddress !== address && normalizedAddress !== zeroAddress) {
-        implementationAddress = normalizedAddress;
-      }
-    }
+    implementationAddress = parseImplementation(entry.Implementation, address);
     if (entry.ABI !== NOT_VERIFIED) {
       const name = contractNameSchema.safeParse(entry.ContractName);
       target.match = {
@@ -64,6 +69,22 @@ export async function resolveContractAbi(apiKey: string, chainId: number, addres
     ? (await lookupTarget(apiKey, chainId, implementationAddress)).target
     : null;
   return { contract, implementation };
+}
+
+export async function resolveContractMetadata(apiKey: string, chainId: number, address: string, signal: AbortSignal): Promise<ContractMetadata> {
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+  const [source, creation] = await Promise.all([
+    fetchContractSource(apiKey, chainId, address, requestSignal).catch(() => null),
+    fetchContractData(apiKey, chainId, { action: "getcontractcreation", contractaddresses: address }, requestSignal).catch(() => null),
+  ]);
+  const sourceEntry = source?.status === "1" && Array.isArray(source.result) ? source.result[0] : null;
+  const creationEntry = creation?.status === "1" && Array.isArray(creation.result) ? creation.result[0] : null;
+  const txHash = typeof creationEntry?.contractAddress === "string" && creationEntry.contractAddress.toLowerCase() === address
+    ? creationEntry.txHash : null;
+  return {
+    implementationAddress: parseImplementation(sourceEntry?.Implementation, address),
+    creationTxHash: typeof txHash === "string" && /^0x[0-9a-f]{64}$/i.test(txHash) ? txHash : null,
+  };
 }
 
 export async function resolveContractNames(apiKey: string, chainId: number, addresses: string[], signal: AbortSignal) {

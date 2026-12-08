@@ -3,7 +3,7 @@
 import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/locale";
 import { createTranslator } from "@/lib/i18n/translate";
 import type { Abi } from "viem";
-import type { ContractAbiLookup, ContractDirectoryRecord, MoveContractInput } from "@/lib/types";
+import type { ContractAbiLookup, ContractDirectoryRecord, ContractMetadata, MoveContractInput } from "@/lib/types";
 
 export interface LocalContractRecord {
   id: number;
@@ -166,6 +166,10 @@ export function listContractAbiChains(signal: AbortSignal): Promise<number[]> {
 
 export function lookupContractAbi(chainId: number, address: string, signal: AbortSignal): Promise<ContractAbiLookup> {
   return fetchJson(`/api/contracts/abi${buildQuery({ chainId, address })}`, { signal });
+}
+
+export function lookupContractMetadata(chainId: number, address: string, signal: AbortSignal): Promise<ContractMetadata> {
+  return fetchJson(`/api/contracts/metadata${buildQuery({ chainId, address })}`, { signal });
 }
 
 export function lookupContractNames(chainId: number, addresses: string[], signal: AbortSignal): Promise<Record<string, string>> {

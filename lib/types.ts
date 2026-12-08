@@ -22,6 +22,11 @@ export interface ContractAbiLookup {
   implementation: ContractAbiLookupTarget | null;
 }
 
+export interface ContractMetadata {
+  implementationAddress: string | null;
+  creationTxHash: string | null;
+}
+
 export interface ContractDirectoryRecord {
   id: number;
   name: string;
