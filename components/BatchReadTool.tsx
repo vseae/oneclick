@@ -214,7 +214,7 @@ export default function BatchReadTool() {
           return;
         }
 
-        const nextResults = await executeAggregate(t, provider, chainId, calls, address);
+        const nextResults = await executeAggregate(t, provider, chainId, calls, { account: address });
 
         setResults(nextResults);
         const failed = nextResults.filter((result) => !result.success).length;
@@ -272,7 +272,7 @@ export default function BatchReadTool() {
 
       if (!provider) throw new Error(t("请先连接钱包"));
 
-      const nextResults = await executeAggregate(t, provider, chainId, calls, address);
+      const nextResults = await executeAggregate(t, provider, chainId, calls, { account: address });
 
       setResults(nextResults);
       const failed = nextResults.filter((result) => !result.success).length;

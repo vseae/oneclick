@@ -35,12 +35,14 @@ import { createDiamondClient, inspectDiamond } from "@/lib/diamond";
 import { formatNativeAmount, getNativeChain, getNativeCurrency } from "@/lib/native-currency";
 import AbiParamInput from "@/components/AbiParamInput";
 import ContractAddressActions from "@/components/contracts/ContractAddressActions";
+import ContractData from "@/components/interact/ContractData";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useWalletClients } from "@/lib/use-wallet-clients";
 import { addHistory, lookupContractMetadata, updateHistory as updateLocalHistory } from "@/lib/local-store";
 import { useDiamondFacetNames } from "@/lib/queries";
+import { isMulticall3Supported } from "@/lib/multicall3";
 import { getTransactionExplorers } from "@/lib/transaction-explorers";
 import type { ContractRecord } from "@/lib/types";
 import ValueDisplay from "@/components/ValueDisplay";
@@ -604,6 +606,7 @@ export default memo(function ContractInteractView({
     [iface]
   );
   const readMethods = useMemo(() => methods.filter(isReadMethod), [methods]);
+  const dataMethods = useMemo(() => readMethods.filter((method) => method.inputs.length === 0), [readMethods]);
   const writeMethods = useMemo(() => methods.filter(isWriteMethod), [methods]);
   const payableWriteCount = useMemo(
     () => writeMethods.filter(isPayableMethod).length,
@@ -885,9 +888,13 @@ export default memo(function ContractInteractView({
     }
   };
 
-  const currentMethods = filterMethods(activeTab === "read" ? readMethods : writeMethods);
+  const showContractData = activeTab === "read" && chainClient && isAddress(contractAddress)
+    && isMulticall3Supported(contract.chainId) && dataMethods.length > 0;
+  const visibleDataMethods = showContractData ? filterMethods(dataMethods) : [];
+  const currentMethods = filterMethods(activeTab === "write" ? writeMethods
+    : showContractData ? readMethods.filter((method) => method.inputs.length > 0) : readMethods);
   const methodsId = useId();
-  const showWalletHint = !isConnected && methods.length > 0;
+  const showWalletHint = !isConnected && currentMethods.length > 0;
   const showPayableHint = activeTab === "write" && payableWriteCount > 0;
 
   return (
@@ -1036,7 +1043,19 @@ export default memo(function ContractInteractView({
               aria-labelledby={`${methodsId}-${activeTab}`}
               className="terminal-scroll divide-y divide-[var(--terminal-separator)] overflow-y-auto border-y border-[var(--terminal-separator)] md:max-h-[500px]"
             >
-              {currentMethods.length === 0 ? (
+              {showContractData && (
+                <ContractData
+                  client={chainClient}
+                  contract={contract}
+                  methods={dataMethods}
+                  visibleMethods={visibleDataMethods}
+                  isCurrent={isCurrent}
+                />
+              )}
+              {visibleDataMethods.length > 0 && currentMethods.length > 0 && (
+                <h3 className="bg-[var(--terminal-fill)] px-3 py-2 text-[13px] font-medium">{t("带参数的读取函数")}</h3>
+              )}
+              {currentMethods.length === 0 && visibleDataMethods.length === 0 ? (
                 <p className="text-center py-12 text-[14px] text-[var(--terminal-text-secondary)]">
                   {methodSearch.trim() ? t("没有匹配的函数") : t("暂无{0}函数", activeTab === "read" ? t("读取") : t("写入"))}
                 </p>

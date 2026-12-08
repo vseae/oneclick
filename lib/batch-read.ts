@@ -30,15 +30,15 @@ export interface AggregateCall {
  * Run every call through Multicall3 in a single `eth_call`.
  *
  * `aggregate3` reports a success flag per call, so one reverting method never
- * hides the others. Failed calls are replayed individually to recover the
- * revert reason (and any custom error) that Multicall3 does not return.
+ * hides the others. Callers can skip the individual reads used to diagnose
+ * failed calls.
  */
 export async function executeAggregate(
   t: Translate,
   provider: Pick<PublicClient, "simulateContract" | "readContract">,
   chainId: number,
   calls: AggregateCall[],
-  account?: Address
+  { account, replayFailures = true }: { account?: Address; replayFailures?: boolean } = {},
 ): Promise<RunResult[]> {
   const multicallAddress = getMulticall3Address(chainId);
   if (!multicallAddress) throw new Error(t("当前网络未部署 Multicall3"));
@@ -62,10 +62,12 @@ export async function executeAggregate(
 
     if (!response.success) {
       let message = t("调用回滚");
-      try {
-        await provider.readContract({ address: call.target as Address, abi: functionAbi(call.fragment, normalizeAbi(call.abi)), functionName: call.fragment.name, args: call.args, account });
-      } catch (error) {
-        message = getReadableContractError(error);
+      if (replayFailures) {
+        try {
+          await provider.readContract({ address: call.target as Address, abi: functionAbi(call.fragment, normalizeAbi(call.abi)), functionName: call.fragment.name, args: call.args, account });
+        } catch (error) {
+          message = getReadableContractError(error);
+        }
       }
       results.push({ ...base, success: false, error: message });
       continue;
