@@ -799,6 +799,8 @@
   "无法打开合约": "Could not open contract",
   "聊天记录": "Chat history",
   "搜索合约目录": "Search Contract Catalog",
+  "列出合约目录": "List contract directories",
+  "列出目录中的合约": "List contracts in directory",
   "导入合约": "Import contract",
   "查看 ABI": "Inspect ABI",
   "读取合约": "Read contract",

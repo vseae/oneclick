@@ -33,6 +33,8 @@ async function loadChat(): Promise<ChatSession> {
 }
 
 const toolLabels: Record<string, string> = {
+  list_contract_directories: "列出合约目录",
+  list_directory_contracts: "列出目录中的合约",
   list_contracts: "搜索合约目录",
   import_contract: "导入合约",
   inspect_contract: "查看 ABI",

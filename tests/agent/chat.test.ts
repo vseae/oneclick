@@ -36,7 +36,7 @@ const address = "0x1111111111111111111111111111111111111111";
 const abi = [
   { type: "function", name: "symbol", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
   { type: "function", name: "deposit", stateMutability: "payable", inputs: [], outputs: [] },
-];
+] as const;
 const userText = ["Import this contract and read the symbol.", "```json", JSON.stringify(abi), "```"].join("\n");
 const execution = { messages: [], toolCallId: "tool", context: {} };
 const usage = {
@@ -141,6 +141,8 @@ describe("Contract Assistant", () => {
     expect(agentModelRegistry.languageModel).toHaveBeenCalledWith("anthropic/claude-sonnet-4-6");
     expect(model.doStreamCalls.map(({ reasoning }) => reasoning)).toEqual(["high", "high", "high"]);
     expect(model.doStreamCalls[0].tools).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "list_contract_directories" }),
+      expect.objectContaining({ name: "list_directory_contracts" }),
       expect.objectContaining({ name: "batch_read_contracts" }),
       expect.objectContaining({ name: "lookup_signature" }),
       expect.objectContaining({ name: "decode_transaction" }),
@@ -254,6 +256,40 @@ describe("Contract Assistant", () => {
     expect(validateWriteDraft(store.getContractById(1)?.abi, interactionDraftSchema.parse(draft))).toBe("deposit()");
     expect(() => tools.prepare_write.execute({ contractId: 1, signature: "symbol()", params: [], valueInput: "" }, execution)).toThrow("read-only");
     expect(store.listHistory()).toEqual([]);
+  });
+
+  it("lists saved contract directories and pages through only the selected directory", async () => {
+    const directory = store.createDirectory({ name: "Tokens", chainId: 1 });
+    const empty = store.createDirectory({ name: "Empty", chainId: 1 });
+    const otherChain = store.createDirectory({ name: "Tokens", chainId: 56 });
+    const contracts = Array.from({ length: 31 }, (_, index) => {
+      const address = `0x${(index + 1).toString(16).padStart(40, "0")}`;
+      const name = `Token ${index + 1}`;
+      const { id } = store.upsertContract({ name, address, chainId: 1, abi, directoryId: directory.id });
+      return { id, name, address, chainId: 1 };
+    });
+    store.upsertContract({ name: "Ungrouped", address, chainId: 1, abi });
+    store.upsertContract({ name: "Other network", address, chainId: 56, abi, directoryId: otherChain.id });
+    const tools = createAgentTools(store, "");
+
+    expect(await tools.list_contract_directories.execute({ chainId: 1 }, execution)).toEqual([empty, directory]);
+    expect(await tools.list_contract_directories.execute({ chainId: null }, execution)).toEqual([empty, directory, otherChain]);
+    expect(await tools.list_directory_contracts.execute({ chainId: 1, directoryId: directory.id, offset: 0 }, execution)).toEqual({
+      directory,
+      total: 31,
+      nextOffset: 30,
+      contracts: contracts.slice(1).reverse(),
+    });
+    expect(await tools.list_directory_contracts.execute({ chainId: 1, directoryId: directory.id, offset: 30 }, execution)).toEqual({
+      directory,
+      total: 31,
+      nextOffset: null,
+      contracts: contracts.slice(0, 1),
+    });
+    expect(await tools.list_directory_contracts.execute({ chainId: 1, directoryId: empty.id, offset: 0 }, execution))
+      .toEqual({ directory: empty, total: 0, nextOffset: null, contracts: [] });
+    expect(() => tools.list_directory_contracts.execute({ chainId: 1, directoryId: otherChain.id, offset: 0 }, execution))
+      .toThrow("The directory is no longer in the catalog for this network.");
   });
 
   it("decodes receipt events against the saved ABI and runs deterministic EVM tools", async () => {

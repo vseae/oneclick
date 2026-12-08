@@ -81,6 +81,29 @@ export function createAgentTools(store: ReturnType<typeof getSqliteStore>, userT
   }
 
   return {
+    list_contract_directories: tool({
+      description: "List saved contract directories, including empty directories. Returns directory IDs, names, and chain IDs.",
+      inputSchema: z.object({
+        chainId: chainIdSchema.nullable().describe("Current or requested network, or null when the user asks for all networks"),
+      }),
+      execute: ({ chainId }) => store.listDirectories(chainId ?? undefined),
+    }),
+    list_directory_contracts: tool({
+      description: "List the saved contracts inside one directory. Get its directory ID and chain ID from list_contract_directories. Returns names, addresses, and saved contract IDs. Use nextOffset to fetch more results.",
+      inputSchema: z.object({
+        chainId: chainIdSchema,
+        directoryId: z.number().int().positive().describe("Directory ID returned by list_contract_directories"),
+        offset: z.number().int().min(0).describe("Use zero for the first page, then the returned nextOffset"),
+      }),
+      execute: ({ chainId, directoryId, offset }) => {
+        const directory = store.listDirectories(chainId).find(({ id }) => id === directoryId);
+        if (!directory) throw new Error("The directory is no longer in the catalog for this network.");
+        const matches = store.listContractsByChainId(chainId).filter((contract) => contract.directoryId === directory.id);
+        const contracts = matches.slice(offset, offset + 30).map(reference);
+        const end = offset + contracts.length;
+        return { directory, contracts, total: matches.length, nextOffset: end < matches.length ? end : null };
+      },
+    }),
     list_contracts: tool({
       description: "Find saved contracts by name or address on a network. Supply a search for large catalogs.",
       inputSchema: z.object({ chainId: chainIdSchema, search: z.string().max(120) }),
