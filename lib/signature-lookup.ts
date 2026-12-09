@@ -1,5 +1,5 @@
 import { abiSelector, abiSignature, normalizeAbi } from "./abi";
-import { listContractsByChainId, type LocalContractRecord } from "./local-store";
+import { listContractsByChainId } from "./local-store";
 
 export type SignatureKind = "function" | "event";
 export type SignatureSource = "local" | "4byte" | "sourcify";
@@ -28,12 +28,7 @@ export interface SignatureLookupResult {
   errors: SignatureLookupError[];
 }
 
-interface SignatureLookupOptions {
-  listContracts?: (chainId: number) => Pick<LocalContractRecord, "abi" | "name" | "address">[] | Promise<Pick<LocalContractRecord, "abi" | "name" | "address">[]>;
-  signal?: AbortSignal;
-}
-
-interface SourceContext extends SignatureLookupOptions {
+interface SourceContext {
   normalized: NormalizedSignature;
   chainId: number;
 }
@@ -100,7 +95,7 @@ function deduplicateCandidates(candidates: SignatureCandidate[]): SignatureCandi
 }
 
 async function lookupFromLocal(ctx: SourceContext): Promise<SignatureCandidate[]> {
-  const contracts = await (ctx.listContracts ?? listContractsByChainId)(ctx.chainId);
+  const contracts = await listContractsByChainId(ctx.chainId);
   const output: SignatureCandidate[] = [];
 
   for (const contract of contracts) {
@@ -131,7 +126,6 @@ async function lookupFrom4byte(ctx: SourceContext): Promise<SignatureCandidate[]
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
-    signal: ctx.signal,
   });
 
   if (!response.ok) {
@@ -165,7 +159,6 @@ async function lookupFromSourcify(ctx: SourceContext): Promise<SignatureCandidat
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
-    signal: ctx.signal,
   });
 
   if (!response.ok) {
@@ -239,12 +232,12 @@ async function runLookups(
   };
 }
 
-export async function lookupSignatureCandidates(input: string, chainId: number, options?: SignatureLookupOptions): Promise<SignatureLookupResult> {
+export async function lookupSignatureCandidates(input: string, chainId: number): Promise<SignatureLookupResult> {
   const normalized = normalizeSignatureInput(input);
   if (!Number.isSafeInteger(chainId) || chainId <= 0) {
     throw new Error("当前钱包网络无效，无法查询本地 ABI");
   }
-  const ctx: SourceContext = { normalized, chainId, ...options };
+  const ctx: SourceContext = { normalized, chainId };
 
   return runLookups(normalized, ctx, ["local", "4byte", "sourcify"]);
 }

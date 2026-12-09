@@ -1,7 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import type { UIMessage } from "ai";
 import type {
   AddHistoryInput,
   ImportLocalDataResult,
@@ -136,13 +135,6 @@ function ensureDatabaseDirectory(dbPath: string) {
 function initializeSchema(db: SqliteDatabase) {
   db.pragma("foreign_keys = ON");
   db.exec(`
-    CREATE TABLE IF NOT EXISTS agent_chats (
-      id TEXT PRIMARY KEY,
-      messages TEXT NOT NULL,
-      turnId TEXT,
-      lockedUntil INTEGER NOT NULL DEFAULT 0
-    );
-
     CREATE TABLE IF NOT EXISTS contract_directories (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -761,37 +753,6 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     return importTransaction();
   };
 
-  const loadAgentChat = (id: string): UIMessage[] => {
-    const row = db.prepare("SELECT messages FROM agent_chats WHERE id = ?").get(id) as { messages: string } | undefined;
-    return row ? parseJson<UIMessage[]>(row.messages) : [];
-  };
-
-  const clearAgentChat = db.transaction((id: string, now: number): boolean => {
-    const active = db.prepare("SELECT 1 FROM agent_chats WHERE id = ? AND lockedUntil > ?").get(id, now);
-    if (active) return false;
-    db.prepare("DELETE FROM agent_chats WHERE id = ?").run(id);
-    return true;
-  }).immediate;
-
-  const beginAgentChatTurn = (id: string, turnId: string, message: UIMessage, now: number, lockedUntil: number): UIMessage[] | null => {
-    const existing = loadAgentChat(id);
-    const messages = (existing.some((item) => item.id === message.id) ? existing : [...existing, message]).slice(-80);
-    const result = db.prepare(`
-      INSERT INTO agent_chats (id, messages, turnId, lockedUntil) VALUES (?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET messages = excluded.messages, turnId = excluded.turnId,
-        lockedUntil = excluded.lockedUntil
-      WHERE agent_chats.lockedUntil <= ?
-    `).run(id, serializeJson(messages), turnId, lockedUntil, now);
-    return result.changes ? messages : null;
-  };
-
-  const startAgentChatTurn = db.transaction(beginAgentChatTurn).immediate;
-
-  const finishAgentChatTurn = (id: string, turnId: string, messages: UIMessage[]) => {
-    db.prepare("UPDATE agent_chats SET messages = ?, turnId = NULL, lockedUntil = 0 WHERE id = ? AND turnId = ?")
-      .run(serializeJson(messages.slice(-80)), id, turnId);
-  };
-
   const close = (): void => {
     db.close();
   };
@@ -819,10 +780,6 @@ export function createSqliteStore(dbPath = DEFAULT_DB_PATH) {
     clearAllLocalData,
     exportLocalData,
     importLocalData,
-    loadAgentChat,
-    clearAgentChat,
-    startAgentChatTurn,
-    finishAgentChatTurn,
     close,
   };
 }
