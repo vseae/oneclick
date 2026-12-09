@@ -15,17 +15,15 @@ const chains = [
   exsat, exsatTestnet, monad, monadTestnet,
 ];
 
-export function getContractExplorerUrl(chainId: number, address: string) {
+function getExplorerUrl(chainId: number, route: "address" | "tx", value: string) {
   const explorer = chains.find((chain) => chain.id === chainId)?.blockExplorers?.default;
-  return explorer ? `${explorer.url.replace(/\/$/, "")}/address/${encodeURIComponent(address)}` : undefined;
+  return explorer ? `${explorer.url.replace(/\/$/, "")}/${route}/${encodeURIComponent(value)}` : undefined;
 }
 
-export function getTransactionExplorers(chainId: number, hash: string) {
-  const chain = chains.find((item) => item.id === chainId);
-  if (!chain?.blockExplorers) return [];
+export function getContractExplorerUrl(chainId: number, address: string) {
+  return getExplorerUrl(chainId, "address", address);
+}
 
-  return Object.values(chain.blockExplorers).map((explorer) => ({
-    name: explorer.name,
-    url: `${explorer.url.replace(/\/$/, "")}/tx/${encodeURIComponent(hash)}`,
-  }));
+export function getTransactionExplorerUrl(chainId: number, hash: string) {
+  return getExplorerUrl(chainId, "tx", hash);
 }

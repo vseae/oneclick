@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getContractExplorerUrl, getTransactionExplorers } from "@/lib/transaction-explorers";
+import { getContractExplorerUrl, getTransactionExplorerUrl } from "@/lib/transaction-explorers";
 
 const hash = `0x${"a".repeat(64)}`;
 const address = "0x3fea1cb36d2c5523c062d0e060eac253608b4daf";
@@ -17,19 +17,13 @@ describe("block explorers", () => {
     [143, "https://monadvision.com"],
     [10143, "https://testnet.monadexplorer.com"],
   ])("uses the configured explorer for chain %i", (chainId, baseUrl) => {
-    expect(getTransactionExplorers(chainId, hash)[0].url).toBe(`${baseUrl}/tx/${hash}`);
+    expect(getTransactionExplorerUrl(chainId, hash)).toBe(`${baseUrl}/tx/${hash}`);
     expect(getContractExplorerUrl(chainId, address)).toBe(`${baseUrl}/address/${address}`);
   });
 
-  it("offers the configured alternatives for Monad", () => {
-    expect(getTransactionExplorers(143, hash).map((explorer) => explorer.name)).toEqual([
-      "MonadVision", "Monadscan",
-    ]);
-  });
-
   it("does not guess an explorer for an unknown chain", () => {
-    expect(getTransactionExplorers(64165, hash)).toEqual([]);
-    expect(getTransactionExplorers(57054, hash)).toEqual([]);
+    expect(getTransactionExplorerUrl(64165, hash)).toBeUndefined();
+    expect(getTransactionExplorerUrl(57054, hash)).toBeUndefined();
     expect(getContractExplorerUrl(64165, address)).toBeUndefined();
   });
 });

@@ -6,11 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { clearHistory as clearLocalHistory, type LocalHistoryRecord } from "@/lib/local-store";
 import { historyKeys, useHistory } from "@/lib/queries";
-import { Trash2, Clock } from "lucide-react";
+import { Trash2, Clock, CircleCheckIcon } from "lucide-react";
 import ValueDisplay from "@/components/ValueDisplay";
 import { formatNativeAmount } from "@/lib/native-currency";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
-import TransactionHash from "@/components/TransactionHash";
+import ExplorerReference from "@/components/ExplorerReference";
 
 export default function HistoryView({ chainId }: { chainId: number }) {
   const { locale, t } = useLanguage();
@@ -126,44 +126,51 @@ export default function HistoryView({ chainId }: { chainId: number }) {
           </div>
         ) : (
           <div className="divide-y divide-[var(--terminal-separator)]">
-            {filteredHistory.map((item) => (
-              <div key={item.id} className="p-4 transition-colors hover:bg-[var(--terminal-hover)]">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[14px] font-medium truncate">{item.contractName}</span>
-                    <span className="shrink-0 rounded bg-[var(--terminal-fill-strong)] px-1.5 py-0.5 text-[11px] text-[var(--terminal-text-secondary)]">
-                      {item.methodType === "read" ? t("读取") : t("写入")}
+            {filteredHistory.map((item) => {
+              const isConfirmed = item.methodType === "write" &&
+                /^(?:✅ )?Transaction confirmed! Gas used: \d+$/.test(item.result ?? "");
+
+              return (
+                <div key={item.id} className="p-4 transition-colors hover:bg-[var(--terminal-hover)]">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[14px] font-medium truncate">{item.contractName}</span>
+                      <span className="shrink-0 rounded bg-[var(--terminal-fill-strong)] px-1.5 py-0.5 text-[11px] text-[var(--terminal-text-secondary)]">
+                        {item.methodType === "read" ? t("读取") : t("写入")}
+                      </span>
+                    </div>
+                    <span className="text-[12px] text-[var(--terminal-text-secondary)] tabular-nums shrink-0 ml-2">
+                      {formatTime(item.timestamp)}
                     </span>
                   </div>
-                  <span className="text-[12px] text-[var(--terminal-text-secondary)] tabular-nums shrink-0 ml-2">
-                    {formatTime(item.timestamp)}
-                  </span>
+                  <p className="mb-1 truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]">{item.methodName}</p>
+                  {item.params.length > 0 && (
+                    <p className="truncate text-[12px] text-[var(--terminal-text-secondary)]">{t("参数：")}{JSON.stringify(item.params)}</p>
+                  )}
+                  {item.value && (
+                    <p className="text-[12px] text-[var(--terminal-text-secondary)]">
+                      {t("金额：")}{formatNativeAmount(BigInt(item.value), item.chainId, t)}
+                      <span className="ml-1 font-mono opacity-60">({item.value} {t("最小单位)")}</span>
+                    </p>
+                  )}
+                  {item.result && (
+                    <div className="mt-1 text-[12px] text-[var(--terminal-green)] break-all">
+                      {t("结果：")}
+                      {isConfirmed && <CircleCheckIcon className="mx-1 inline-block size-3.5 align-text-bottom" aria-hidden="true" />}
+                      <ValueDisplay value={isConfirmed ? item.result.replace(/^✅ /, "") : item.result} />
+                    </div>
+                  )}
+                  {item.error && (
+                    <p className="mt-1 break-all text-[12px] text-[var(--terminal-red)]">{t("错误：")}{t(item.error)}</p>
+                  )}
+                  {item.txHash && (
+                    <div className="text-[12px] font-mono text-[var(--terminal-text-secondary)] mt-1">
+                      {t("Tx:")} <ExplorerReference kind="transaction" value={item.txHash} chainId={item.chainId} abbreviated />
+                    </div>
+                  )}
                 </div>
-                <p className="mb-1 truncate font-mono text-[13px] text-[var(--terminal-text-secondary)]">{item.methodName}</p>
-                {item.params.length > 0 && (
-                  <p className="truncate text-[12px] text-[var(--terminal-text-secondary)]">{t("参数：")}{JSON.stringify(item.params)}</p>
-                )}
-                {item.value && (
-                  <p className="text-[12px] text-[var(--terminal-text-secondary)]">
-                    {t("金额：")}{formatNativeAmount(BigInt(item.value), item.chainId, t)}
-                    <span className="ml-1 font-mono opacity-60">({item.value} {t("最小单位)")}</span>
-                  </p>
-                )}
-                {item.result && (
-                  <div className="mt-1 text-[12px] text-[var(--terminal-green)] break-all">
-                    {t("结果：")}<ValueDisplay value={item.result} />
-                  </div>
-                )}
-                {item.error && (
-                  <p className="mt-1 break-all text-[12px] text-[var(--terminal-red)]">{t("错误：")}{t(item.error)}</p>
-                )}
-                {item.txHash && (
-                  <div className="text-[12px] font-mono text-[var(--terminal-text-secondary)] mt-1">
-                    {t("Tx:")} <TransactionHash hash={item.txHash} chainId={item.chainId} abbreviated />
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

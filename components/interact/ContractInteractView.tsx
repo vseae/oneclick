@@ -15,7 +15,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  ExternalLink,
   X,
   Fuel,
   Search,
@@ -34,7 +33,7 @@ import { parseAmount } from "@/lib/convert";
 import { createDiamondClient, inspectDiamond } from "@/lib/diamond";
 import { formatNativeAmount, getNativeChain, getNativeCurrency } from "@/lib/native-currency";
 import AbiParamInput from "@/components/AbiParamInput";
-import ContractAddressActions from "@/components/contracts/ContractAddressActions";
+import ExplorerReference from "@/components/ExplorerReference";
 import ContractData from "@/components/interact/ContractData";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatValueForDecimals, useValueDecimals } from "@/lib/value-decimals";
@@ -43,11 +42,9 @@ import { useWalletClients } from "@/lib/use-wallet-clients";
 import { addHistory, lookupContractMetadata, updateHistory as updateLocalHistory } from "@/lib/local-store";
 import { useDiamondFacetNames } from "@/lib/queries";
 import { isMulticall3Supported } from "@/lib/multicall3";
-import { getTransactionExplorers } from "@/lib/transaction-explorers";
 import type { ContractRecord } from "@/lib/types";
 import ValueDisplay from "@/components/ValueDisplay";
 import ValueDecimalsControl from "@/components/ValueDecimalsControl";
-import TransactionHash, { TransactionHashCopy } from "@/components/TransactionHash";
 
 interface MethodFormState {
   expanded?: boolean;
@@ -527,7 +524,7 @@ function MethodItem({
           {transaction && (
             <div className="p-3 bg-[var(--terminal-fill)] border border-[var(--terminal-separator)]" aria-live="polite">
               <p className="mb-1 text-[12px] font-medium text-[var(--terminal-text-secondary)]">{t("Transaction Hash")}</p>
-              <TransactionHash hash={transaction.hash} chainId={transaction.chainId} />
+              <ExplorerReference kind="transaction" value={transaction.hash} chainId={transaction.chainId} />
             </div>
           )}
         </div>
@@ -647,7 +644,6 @@ export default memo(function ContractInteractView({
     : balance.isLoading ? t("加载中…") : "—";
   const { implementationAddress, creationTxHash } = metadata.data ?? {};
   const metadataPlaceholder = metadata.isLoading ? t("加载中…") : "—";
-  const creationExplorer = creationTxHash && getTransactionExplorers(contract.chainId, creationTxHash)[0];
   const diamondFacets = inspection?.facets;
   const { data: facetNames } = useDiamondFacetNames(contract.chainId, diamondFacets, isCurrent && methods.length > 0);
   const facetAddressesBySelector = useMemo(() => {
@@ -853,7 +849,7 @@ export default memo(function ContractInteractView({
       if (historyId) {
         await updateHistory(historyId, {
           txHash: receipt.transactionHash,
-          result: `✅ Transaction confirmed! Gas used: ${receipt.gasUsed.toString()}`,
+          result: `Transaction confirmed! Gas used: ${receipt.gasUsed.toString()}`,
         });
       }
 
@@ -906,9 +902,6 @@ export default memo(function ContractInteractView({
               <h2 className="min-w-0 truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl" title={contract.name}>{contract.name}</h2>
               {diamondFacets && <span className="terminal-badge shrink-0 text-[var(--terminal-blue)]">{t("钻石代理")}</span>}
             </div>
-            <div className="flex items-center gap-1">
-              <ContractAddressActions address={contract.address} chainId={contract.chainId} addressClassName="truncate font-mono text-[12px] text-[var(--terminal-text-secondary)]" />
-            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <a
@@ -932,29 +925,27 @@ export default memo(function ContractInteractView({
             )}
           </div>
         </div>
-        <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 text-[12px] text-[var(--terminal-text-secondary)]">
-          <dt>Balance</dt>
-          <dd className="break-all font-mono text-[var(--terminal-text)]">{balanceText}</dd>
-          {implementationAddress && (
-            <>
-              <dt>Impl</dt>
-              <dd className="flex min-w-0 items-center gap-1 font-mono">
-                <ContractAddressActions address={implementationAddress} chainId={contract.chainId} addressClassName="break-all text-[var(--terminal-text)]" />
-              </dd>
-            </>
-          )}
-          <dt>Created at</dt>
-          <dd className="flex min-w-0 items-center gap-1 font-mono">
-            {creationTxHash ? (
-              <TransactionHashCopy hash={creationTxHash} abbreviated className="min-w-0 cursor-pointer break-all text-left text-[var(--terminal-text)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--terminal-blue)]" />
-            ) : metadataPlaceholder}
-            {creationExplorer && (
-              <a href={creationExplorer.url} target="_blank" rel="noopener noreferrer" className="side-icon shrink-0" aria-label={t("查看交易")} data-tooltip={t("查看交易")}>
-                <ExternalLink size={14} aria-hidden="true" />
-              </a>
+        <div className="mt-2 border border-[var(--terminal-separator)] bg-[var(--terminal-fill)] p-3 text-[12px]">
+          <ExplorerReference kind="address" value={contract.address} chainId={contract.chainId} />
+          <dl className="mt-1 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 text-[var(--terminal-text-secondary)]">
+            <dt>Balance</dt>
+            <dd className="break-all font-mono text-[var(--terminal-text)]">{balanceText}</dd>
+            {implementationAddress && (
+              <>
+                <dt>Impl</dt>
+                <dd className="min-w-0">
+                  <ExplorerReference kind="address" value={implementationAddress} chainId={contract.chainId} />
+                </dd>
+              </>
             )}
-          </dd>
-        </dl>
+            <dt>Created at</dt>
+            <dd className="min-w-0 font-mono">
+              {creationTxHash ? (
+                <ExplorerReference kind="transaction" value={creationTxHash} chainId={contract.chainId} abbreviated />
+              ) : metadataPlaceholder}
+            </dd>
+          </dl>
+        </div>
       </div>
 
       <div className="p-3 sm:p-4">
